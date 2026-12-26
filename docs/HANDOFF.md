@@ -71,3 +71,11 @@ node tools/publish-app.mjs us-w2-vs-1099 --publish --queue
 ```
 
 > 備註：因 `us-w2-vs-1099` 為首次收錄於 `webApps` 的 `(A)` 類 `US` 地區且標記 `Beta` 的新 App，若 `webApps` 公關批次 `directory-queue.mjs flush` 遇到 `new-or-renamed` 需人工／公關窗口首錄，請依佇列回條於 `webApps` 首錄並加上 `data-region="US"` 與低調 `Beta` 標籤。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T09:29:28.632Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/us-w2-vs-1099（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/us-w2-vs-1099/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs us-w2-vs-1099 --sync --queue` 投遞至 `webApps` 待合批收錄。
