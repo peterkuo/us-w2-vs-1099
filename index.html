@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="US W-2 salary to 1099 freelance hourly rate converter factoring in 7.65% employer FICA, health insurance, PTO, 401(k) match, non-billable admin hours, and S-Corp thresholds. 100% local and offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="W-2 vs 1099 True Rate Calc (US)">
+  <meta property="og:description" content="Convert a US W-2 salary into your true break-even 1099 hourly rate with FICA, health, PTO, 401(k), admin hours, and S-Corp hints.">
+  <title>W-2 vs 1099 True Rate Calc</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header>
+      <div class="title-wrap">
+        <strong dir="ltr">W-2 vs 1099 Rate Calc</strong>
+        <span class="region-tag" dir="ltr" title="United States tax &amp; benefits model">US</span>
+        <small id="version" dir="ltr">v001 · Beta by TaiOne</small>
+      </div>
+      <button id="help" type="button" aria-label="Help &amp; Assumptions" aria-haspopup="dialog">?</button>
+    </header>
+
+    <section class="hero-card" aria-label="Break-even 1099 rate">
+      <div class="hero-top">
+        <div>
+          <div class="eyebrow">Minimum break-even 1099 rate</div>
+          <div class="hero-readout">
+            <output id="hourlyRate" dir="ltr">$88.72</output>
+            <span class="rate-unit" dir="ltr">/ hr</span>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button id="copySummary" type="button" class="primary">Copy summary</button>
+          <button id="shareCalc" type="button">Share</button>
+          <button id="resetCalc" type="button">Reset</button>
+        </div>
+      </div>
+      <div class="metrics-row" dir="ltr">
+        <div class="metric">
+          <span>Target 1099 gross</span>
+          <strong id="targetGross">$141,780</strong>
+          <small id="grossDelta">+$21,780 over W-2</small>
+        </div>
+        <div class="metric">
+          <span>Rate multiplier</span>
+          <strong id="multiplier">1.54×</strong>
+          <small id="w2Hourly">vs $57.69/hr W-2</small>
+        </div>
+        <div class="metric">
+          <span>Billable hours</span>
+          <strong id="billableHours">1,598 hrs</strong>
+          <small id="billableWeekly">30.7 hrs/wk</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="inputs-card" aria-label="W-2 compensation and billable hours">
+      <div class="field field-salary">
+        <div class="label-row">
+          <label for="salary">W-2 base salary ($ / yr)</label>
+          <div class="presets" role="group" aria-label="Sample salaries">
+            <button type="button" class="chip" data-preset="85000">$85k</button>
+            <button type="button" class="chip" data-preset="120000">$120k</button>
+            <button type="button" class="chip" data-preset="180000">$180k</button>
+          </div>
+        </div>
+        <input id="salary" type="number" inputmode="numeric" min="0" max="10000000" step="1000" value="120000">
+      </div>
+
+      <div class="inputs-grid">
+        <div class="field">
+          <label for="healthMonthly">Health insurance ($ / mo)</label>
+          <input id="healthMonthly" type="number" inputmode="numeric" min="0" max="20000" step="25" value="650">
+        </div>
+        <div class="field">
+          <label for="matchPct">401(k) match (%)</label>
+          <input id="matchPct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="4">
+        </div>
+        <div class="field">
+          <label for="ptoDays">PTO &amp; holidays (days / yr)</label>
+          <input id="ptoDays" type="number" inputmode="numeric" min="0" max="250" step="1" value="25">
+        </div>
+        <div class="field">
+          <label for="adminPct">Non-billable admin (%)</label>
+          <input id="adminPct" type="number" inputmode="decimal" min="0" max="90" step="1" value="15">
+        </div>
+      </div>
+    </section>
+
+    <div class="details-grid">
+      <section class="card" aria-label="Annual cost and hours bridge">
+        <div class="card-head">
+          <h2>Cost &amp; hours bridge</h2>
+          <span class="sub-note" id="bridgeYearTag">2026 IRS cap</span>
+        </div>
+        <div class="cost-bar" id="costBar" aria-hidden="true">
+          <span id="barSalary" class="seg-salary"></span>
+          <span id="barFica" class="seg-fica"></span>
+          <span id="barHealth" class="seg-health"></span>
+          <span id="barMatch" class="seg-match"></span>
+          <span id="barOverhead" class="seg-overhead"></span>
+        </div>
+        <div class="bar-legend" aria-hidden="true">
+          <span><i class="dot seg-salary"></i>Base</span>
+          <span><i class="dot seg-fica"></i>FICA</span>
+          <span><i class="dot seg-health"></i>Health</span>
+          <span><i class="dot seg-match"></i>401(k)</span>
+          <span id="legendOverhead" hidden><i class="dot seg-overhead"></i>Overhead</span>
+        </div>
+        <dl class="ledger" dir="ltr">
+          <div>
+            <dt>W-2 base salary</dt>
+            <dd id="bdSalary">$120,000</dd>
+          </div>
+          <div>
+            <dt>Employer 7.65% FICA <small id="bdFicaNote"></small></dt>
+            <dd id="bdFica">+$9,180</dd>
+          </div>
+          <div>
+            <dt>Self-paid health insurance</dt>
+            <dd id="bdHealth">+$7,800</dd>
+          </div>
+          <div>
+            <dt>401(k) match replacement</dt>
+            <dd id="bdMatch">+$4,800</dd>
+          </div>
+          <div id="bdOverheadRow" hidden>
+            <dt>Annual business overhead</dt>
+            <dd id="bdOverhead">+$0</dd>
+          </div>
+          <div class="ledger-total">
+            <dt>Required 1099 gross</dt>
+            <dd id="bdTotal">$141,780</dd>
+          </div>
+          <div class="ledger-hours">
+            <dt>Billable denominator <small id="bdHoursNote"></small></dt>
+            <dd id="bdBillable">1,598 hrs</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card scorp-card" aria-label="S-Corp election threshold hint">
+        <div class="card-head">
+          <h2>S-Corp threshold hint</h2>
+          <span id="scorpBadge" class="status-pill">S-Corp candidate</span>
+        </div>
+        <p id="scorpHeadline" class="scorp-headline"></p>
+        <dl class="ledger compact" dir="ltr">
+          <div>
+            <dt>Est. 1099 net profit</dt>
+            <dd id="scorpNetProfit">$141,780</dd>
+          </div>
+          <div>
+            <dt>Schedule C SE tax (15.3% on 92.35%)</dt>
+            <dd id="scorpSeTax">$20,033</dd>
+          </div>
+          <div>
+            <dt>Est. S-Corp FICA <small id="scorpSalaryNote"></small></dt>
+            <dd id="scorpFicaTax">$13,020</dd>
+          </div>
+          <div class="ledger-total">
+            <dt>Est. net savings <small id="scorpAdminNote"></small></dt>
+            <dd id="scorpSavings">+$4,013 / yr</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <p class="disclaimer" id="mainDisclaimer">US tax &amp; benefits estimate only — 100% local calculation, zero data uploaded. Not formal legal, tax, or CPA advice. Uses <span id="disclaimerCap">2026 IRS/SSA Social Security wage base ($184,500)</span>.</p>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Assumptions</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="dialog-section">
+      <h3>Assumptions &amp; Preferences</h3>
+      <div class="dialog-fields">
+        <div class="field">
+          <label for="taxYear">IRS / SSA tax year cap</label>
+          <select id="taxYear">
+            <option value="2026">2026 ($184,500 SS wage base)</option>
+            <option value="2025">2025 ($176,100 SS wage base)</option>
+          </select>
+        </div>
+        <div class="inputs-grid">
+          <div class="field">
+            <label for="overhead">Business overhead ($ / yr)</label>
+            <input id="overhead" type="number" inputmode="numeric" min="0" max="500000" step="100" value="0">
+          </div>
+          <div class="field">
+            <label for="scorpCost">S-Corp admin cost ($ / yr)</label>
+            <input id="scorpCost" type="number" inputmode="numeric" min="0" max="50000" step="250" value="3000">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="dialog-section">
+      <h3>How the Rate Works</h3>
+      <p><strong>Employer 7.65% FICA:</strong> W-2 employers pay 6.2% Social Security up to the annual IRS/SSA cap ($184,500 in 2026; $176,100 in 2025) plus 1.45% Medicare on all wages. As a 1099 contractor, you pay both halves via self-employment tax on 92.35% of net profit.</p>
+      <p><strong>PTO &amp; Non-Billable Admin:</strong> Starts from <strong>2,080 annual hours</strong> (52 × 40), subtracts paid time off and holidays (days × 8 hrs), then removes non-billable time spent on sales, invoicing, bookkeeping, and bench gaps.</p>
+      <p><strong>S-Corp Threshold (Form 2553):</strong> Compares Sole Proprietor Schedule C self-employment tax against an illustrative S-Corp split using a <strong>60% reasonable W-2 salary</strong> ($45,000 floor when net profit allows), minus estimated annual payroll and 1120-S filing overhead ($3,000 default).</p>
+      <p><strong>Region &amp; Disclaimer:</strong> Designed for <strong>United States (US)</strong> federal W-2 vs 1099 parity (en-US Beta). <strong>For local estimation only — not formal legal, tax, or CPA advice.</strong> State franchise fees (e.g., CA $800 minimum, NYC UBT), QBI 20% deduction limits, and Solo 401(k) ceilings ($72,000 for 2026) require CPA review.</p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="us-w2-vs-1099.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=us-w2-vs-1099&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoReset" type="button" hidden>Undo</button>
+  </div>
+</body>
+</html>
