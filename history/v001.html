@@ -1,0 +1,1457 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="US W-2 salary to 1099 freelance hourly rate converter factoring in 7.65% employer FICA, health insurance, PTO, 401(k) match, non-billable admin hours, and S-Corp thresholds. 100% local and offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="W-2 vs 1099 True Rate Calc (US)">
+  <meta property="og:description" content="Convert a US W-2 salary into your true break-even 1099 hourly rate with FICA, health, PTO, 401(k), admin hours, and S-Corp hints.">
+  <title>W-2 vs 1099 True Rate Calc</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-alt: #efede4;
+  --ink: #2c382f;
+  --muted: #526056;
+  --accent: #345747;
+  --accent-ink: #ffffff;
+  --line: #dfddd2;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(32px, 4.5svh, 56px); }
+}
+
+@media (max-height: 500px) {
+  :root { --top-gap: 24px; }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+    max(14px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+}
+
+main {
+  width: min(100%, 56rem);
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.title-wrap strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.region-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  background: #e3e8e1;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+header small {
+  font-size: 0.82rem;
+  color: var(--muted);
+  user-select: text;
+}
+
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+  border-radius: var(--radius);
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  background: #e5e5dc;
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:active { filter: brightness(0.9); }
+
+:focus-visible {
+  outline: 3px solid #246454;
+  outline-offset: 2px;
+}
+
+#help {
+  flex: 0 0 auto;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  font-weight: 700;
+}
+
+.hero-card, .inputs-card, .card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.hero-card {
+  display: grid;
+  gap: 14px;
+}
+
+.hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.eyebrow {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.hero-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+output#hourlyRate {
+  font-size: clamp(2.1rem, 6vw, 3.1rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.rate-unit {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hero-actions button {
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 8px 14px;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.metric {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.metric span {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.metric strong {
+  font-size: 1.06rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric small {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.inputs-card {
+  display: grid;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.presets {
+  display: flex;
+  gap: 6px;
+}
+
+button.chip {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+button.chip[aria-pressed="true"] {
+  background: #e1e8e2;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+input[type="number"], .dialog-fields select {
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 8px 12px;
+  border: 1px solid #cfcdc0;
+  background: #ffffff;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.card {
+  display: grid;
+  gap: 12px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.sub-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.cost-bar {
+  display: flex;
+  height: 10px;
+  width: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-alt);
+  gap: 2px;
+}
+
+.cost-bar span {
+  height: 100%;
+  min-width: 0;
+  transition: flex-grow 0.15s ease;
+}
+
+.seg-salary { background: #345747; }
+.seg-fica { background: #6d8c7a; }
+.seg-health { background: #a8956a; }
+.seg-match { background: #7f7b6d; }
+.seg-overhead { background: #b56c57; }
+
+.bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.bar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bar-legend span[hidden] { display: none; }
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.ledger {
+  margin: 0;
+  display: grid;
+  gap: 7px;
+  font-size: 0.88rem;
+}
+
+.ledger > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ledger > div[hidden] { display: none; }
+
+.ledger dt {
+  color: var(--muted);
+  min-width: 0;
+}
+
+.ledger dt small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.ledger dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ledger-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.ledger-total dt, .ledger-total dd {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.ledger-hours {
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+
+.status-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e5e5dc;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.status-pill[data-tier="candidate"] {
+  background: #dce7df;
+  color: #204233;
+}
+
+.status-pill[data-tier="near"] {
+  background: #efe6cf;
+  color: #54421b;
+}
+
+.status-pill[data-tier="below"] {
+  background: #eae8e0;
+  color: var(--muted);
+}
+
+.scorp-headline {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.48;
+  color: var(--ink);
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+  text-align: center;
+  padding-inline: 4px;
+}
+
+dialog {
+  color: inherit;
+  width: min(92vw, 31rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+
+dialog::backdrop { background: #262d294d; }
+
+dialog form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+dialog h2 { margin: 0; font-size: 1.15rem; }
+dialog h3 { margin: 1.1rem 0 0.35rem; font-size: 0.96rem; }
+dialog p { margin: 0.3rem 0 0.7rem; font-size: 0.9rem; line-height: 1.5; }
+
+.dialog-section {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+  margin-top: 0.9rem;
+}
+
+.dialog-fields {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  border-top: 1px solid #d3d3c9;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  font-size: 0.9rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.footer-links a {
+  min-height: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+}
+
+footer a, summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] { display: none; }
+#update {
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #e5e5dc;
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+
+#versions {
+  margin-block: 1rem;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.88rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.82rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--line);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 12px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+  touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.9rem;
+  max-width: min(92vw, 26rem);
+  display: none;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 6px 20px #0003;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+#toast:popover-open, #toast.show {
+  display: inline-flex;
+  opacity: 1;
+}
+
+#undoReset {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+#undoReset[hidden] { display: none; }
+
+@media (max-width: 720px) {
+  .details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-card, .inputs-card, .card {
+    padding: 13px;
+  }
+  .metrics-row {
+    gap: 8px;
+  }
+  .metric strong {
+    font-size: 0.98rem;
+  }
+  .hero-actions {
+    width: 100%;
+  }
+  .hero-actions button.primary {
+    flex: 1 1 auto;
+  }
+  button.chip {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="title-wrap">
+        <strong dir="ltr">W-2 vs 1099 Rate Calc</strong>
+        <span class="region-tag" dir="ltr" title="United States tax &amp; benefits model">US</span>
+        <small id="version" dir="ltr">v001 · Beta by TaiOne</small>
+      </div>
+      <button id="help" type="button" aria-label="Help &amp; Assumptions" aria-haspopup="dialog">?</button>
+    </header>
+
+    <section class="hero-card" aria-label="Break-even 1099 rate">
+      <div class="hero-top">
+        <div>
+          <div class="eyebrow">Minimum break-even 1099 rate</div>
+          <div class="hero-readout">
+            <output id="hourlyRate" dir="ltr">$88.72</output>
+            <span class="rate-unit" dir="ltr">/ hr</span>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button id="copySummary" type="button" class="primary">Copy summary</button>
+          <button id="shareCalc" type="button">Share</button>
+          <button id="resetCalc" type="button">Reset</button>
+        </div>
+      </div>
+      <div class="metrics-row" dir="ltr">
+        <div class="metric">
+          <span>Target 1099 gross</span>
+          <strong id="targetGross">$141,780</strong>
+          <small id="grossDelta">+$21,780 over W-2</small>
+        </div>
+        <div class="metric">
+          <span>Rate multiplier</span>
+          <strong id="multiplier">1.54×</strong>
+          <small id="w2Hourly">vs $57.69/hr W-2</small>
+        </div>
+        <div class="metric">
+          <span>Billable hours</span>
+          <strong id="billableHours">1,598 hrs</strong>
+          <small id="billableWeekly">30.7 hrs/wk</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="inputs-card" aria-label="W-2 compensation and billable hours">
+      <div class="field field-salary">
+        <div class="label-row">
+          <label for="salary">W-2 base salary ($ / yr)</label>
+          <div class="presets" role="group" aria-label="Sample salaries">
+            <button type="button" class="chip" data-preset="85000">$85k</button>
+            <button type="button" class="chip" data-preset="120000">$120k</button>
+            <button type="button" class="chip" data-preset="180000">$180k</button>
+          </div>
+        </div>
+        <input id="salary" type="number" inputmode="numeric" min="0" max="10000000" step="1000" value="120000">
+      </div>
+
+      <div class="inputs-grid">
+        <div class="field">
+          <label for="healthMonthly">Health insurance ($ / mo)</label>
+          <input id="healthMonthly" type="number" inputmode="numeric" min="0" max="20000" step="25" value="650">
+        </div>
+        <div class="field">
+          <label for="matchPct">401(k) match (%)</label>
+          <input id="matchPct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="4">
+        </div>
+        <div class="field">
+          <label for="ptoDays">PTO &amp; holidays (days / yr)</label>
+          <input id="ptoDays" type="number" inputmode="numeric" min="0" max="250" step="1" value="25">
+        </div>
+        <div class="field">
+          <label for="adminPct">Non-billable admin (%)</label>
+          <input id="adminPct" type="number" inputmode="decimal" min="0" max="90" step="1" value="15">
+        </div>
+      </div>
+    </section>
+
+    <div class="details-grid">
+      <section class="card" aria-label="Annual cost and hours bridge">
+        <div class="card-head">
+          <h2>Cost &amp; hours bridge</h2>
+          <span class="sub-note" id="bridgeYearTag">2026 IRS cap</span>
+        </div>
+        <div class="cost-bar" id="costBar" aria-hidden="true">
+          <span id="barSalary" class="seg-salary"></span>
+          <span id="barFica" class="seg-fica"></span>
+          <span id="barHealth" class="seg-health"></span>
+          <span id="barMatch" class="seg-match"></span>
+          <span id="barOverhead" class="seg-overhead"></span>
+        </div>
+        <div class="bar-legend" aria-hidden="true">
+          <span><i class="dot seg-salary"></i>Base</span>
+          <span><i class="dot seg-fica"></i>FICA</span>
+          <span><i class="dot seg-health"></i>Health</span>
+          <span><i class="dot seg-match"></i>401(k)</span>
+          <span id="legendOverhead" hidden><i class="dot seg-overhead"></i>Overhead</span>
+        </div>
+        <dl class="ledger" dir="ltr">
+          <div>
+            <dt>W-2 base salary</dt>
+            <dd id="bdSalary">$120,000</dd>
+          </div>
+          <div>
+            <dt>Employer 7.65% FICA <small id="bdFicaNote"></small></dt>
+            <dd id="bdFica">+$9,180</dd>
+          </div>
+          <div>
+            <dt>Self-paid health insurance</dt>
+            <dd id="bdHealth">+$7,800</dd>
+          </div>
+          <div>
+            <dt>401(k) match replacement</dt>
+            <dd id="bdMatch">+$4,800</dd>
+          </div>
+          <div id="bdOverheadRow" hidden>
+            <dt>Annual business overhead</dt>
+            <dd id="bdOverhead">+$0</dd>
+          </div>
+          <div class="ledger-total">
+            <dt>Required 1099 gross</dt>
+            <dd id="bdTotal">$141,780</dd>
+          </div>
+          <div class="ledger-hours">
+            <dt>Billable denominator <small id="bdHoursNote"></small></dt>
+            <dd id="bdBillable">1,598 hrs</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card scorp-card" aria-label="S-Corp election threshold hint">
+        <div class="card-head">
+          <h2>S-Corp threshold hint</h2>
+          <span id="scorpBadge" class="status-pill">S-Corp candidate</span>
+        </div>
+        <p id="scorpHeadline" class="scorp-headline"></p>
+        <dl class="ledger compact" dir="ltr">
+          <div>
+            <dt>Est. 1099 net profit</dt>
+            <dd id="scorpNetProfit">$141,780</dd>
+          </div>
+          <div>
+            <dt>Schedule C SE tax (15.3% on 92.35%)</dt>
+            <dd id="scorpSeTax">$20,033</dd>
+          </div>
+          <div>
+            <dt>Est. S-Corp FICA <small id="scorpSalaryNote"></small></dt>
+            <dd id="scorpFicaTax">$13,020</dd>
+          </div>
+          <div class="ledger-total">
+            <dt>Est. net savings <small id="scorpAdminNote"></small></dt>
+            <dd id="scorpSavings">+$4,013 / yr</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <p class="disclaimer" id="mainDisclaimer">US tax &amp; benefits estimate only — 100% local calculation, zero data uploaded. Not formal legal, tax, or CPA advice. Uses <span id="disclaimerCap">2026 IRS/SSA Social Security wage base ($184,500)</span>.</p>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Assumptions</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="dialog-section">
+      <h3>Assumptions &amp; Preferences</h3>
+      <div class="dialog-fields">
+        <div class="field">
+          <label for="taxYear">IRS / SSA tax year cap</label>
+          <select id="taxYear">
+            <option value="2026">2026 ($184,500 SS wage base)</option>
+            <option value="2025">2025 ($176,100 SS wage base)</option>
+          </select>
+        </div>
+        <div class="inputs-grid">
+          <div class="field">
+            <label for="overhead">Business overhead ($ / yr)</label>
+            <input id="overhead" type="number" inputmode="numeric" min="0" max="500000" step="100" value="0">
+          </div>
+          <div class="field">
+            <label for="scorpCost">S-Corp admin cost ($ / yr)</label>
+            <input id="scorpCost" type="number" inputmode="numeric" min="0" max="50000" step="250" value="3000">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="dialog-section">
+      <h3>How the Rate Works</h3>
+      <p><strong>Employer 7.65% FICA:</strong> W-2 employers pay 6.2% Social Security up to the annual IRS/SSA cap ($184,500 in 2026; $176,100 in 2025) plus 1.45% Medicare on all wages. As a 1099 contractor, you pay both halves via self-employment tax on 92.35% of net profit.</p>
+      <p><strong>PTO &amp; Non-Billable Admin:</strong> Starts from <strong>2,080 annual hours</strong> (52 × 40), subtracts paid time off and holidays (days × 8 hrs), then removes non-billable time spent on sales, invoicing, bookkeeping, and bench gaps.</p>
+      <p><strong>S-Corp Threshold (Form 2553):</strong> Compares Sole Proprietor Schedule C self-employment tax against an illustrative S-Corp split using a <strong>60% reasonable W-2 salary</strong> ($45,000 floor when net profit allows), minus estimated annual payroll and 1120-S filing overhead ($3,000 default).</p>
+      <p><strong>Region &amp; Disclaimer:</strong> Designed for <strong>United States (US)</strong> federal W-2 vs 1099 parity (en-US Beta). <strong>For local estimation only — not formal legal, tax, or CPA advice.</strong> State franchise fees (e.g., CA $800 minimum, NYC UBT), QBI 20% deduction limits, and Solo 401(k) ceilings ($72,000 for 2026) require CPA review.</p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=us-w2-vs-1099&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoReset" type="button" hidden>Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// US-focused Beta release: en-US interface only (all 18 directory names live in tools/directory-names.json).
+const messages = {
+  "en": {
+    "name": "English (US)",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help & Assumptions",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "moreApps": "View other apps by TaiOne ↗",
+    "clear": "Reset",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = String(tag).toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+const TAX_YEARS = {
+  2026: { ssWageBase: 184500, label: '2026 IRS/SSA Social Security wage base ($184,500)' },
+  2025: { ssWageBase: 176100, label: '2025 IRS/SSA Social Security wage base ($176,100)' }
+};
+
+const DEFAULTS = Object.freeze({
+  salary: 120000,
+  healthMonthly: 650,
+  matchPct: 4,
+  ptoDays: 25,
+  adminPct: 15,
+  taxYear: 2026,
+  overhead: 0,
+  scorpCost: 3000
+});
+
+const LIMITS = {
+  salary: [0, 10000000],
+  healthMonthly: [0, 20000],
+  matchPct: [0, 100],
+  ptoDays: [0, 250],
+  adminPct: [0, 90],
+  overhead: [0, 500000],
+  scorpCost: [0, 50000]
+};
+
+function clampNumber(value, min, max, fallback) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+}
+
+function sanitizeInput(raw = {}) {
+  const yearNum = Number(raw.taxYear);
+  const taxYear = Object.hasOwn(TAX_YEARS, yearNum) ? yearNum : DEFAULTS.taxYear;
+  return {
+    salary: clampNumber(raw.salary, ...LIMITS.salary, DEFAULTS.salary),
+    healthMonthly: clampNumber(raw.healthMonthly, ...LIMITS.healthMonthly, DEFAULTS.healthMonthly),
+    matchPct: clampNumber(raw.matchPct, ...LIMITS.matchPct, DEFAULTS.matchPct),
+    ptoDays: clampNumber(raw.ptoDays, ...LIMITS.ptoDays, DEFAULTS.ptoDays),
+    adminPct: clampNumber(raw.adminPct, ...LIMITS.adminPct, DEFAULTS.adminPct),
+    taxYear,
+    overhead: clampNumber(raw.overhead, ...LIMITS.overhead, DEFAULTS.overhead),
+    scorpCost: clampNumber(raw.scorpCost, ...LIMITS.scorpCost, DEFAULTS.scorpCost)
+  };
+}
+
+function calculateBreakdown(raw = {}) {
+  const input = sanitizeInput(raw);
+  const yearMeta = TAX_YEARS[input.taxYear];
+  const ssWageBase = yearMeta.ssWageBase;
+
+  // Employer 7.65% FICA: 6.2% Social Security up to wage base + 1.45% Medicare on all wages.
+  const ssTax = Math.min(input.salary, ssWageBase) * 0.062;
+  const medicareTax = input.salary * 0.0145;
+  const employerFica = ssTax + medicareTax;
+  const ssCapped = input.salary > ssWageBase;
+
+  const healthAnnual = input.healthMonthly * 12;
+  const matchAnnual = input.salary * (input.matchPct / 100);
+  const overheadAnnual = input.overhead;
+
+  const targetGross = input.salary + employerFica + healthAnnual + matchAnnual + overheadAnnual;
+  const grossDelta = targetGross - input.salary;
+
+  // Billable hours: 2,080 nominal hours minus PTO (days * 8) and non-billable admin share.
+  const nominalHours = 2080;
+  const ptoHours = input.ptoDays * 8;
+  const workableHours = Math.max(8, nominalHours - ptoHours);
+  const adminHours = workableHours * (input.adminPct / 100);
+  const billableHours = Math.max(1, workableHours - adminHours);
+  const billableWeekly = billableHours / 52;
+
+  const w2Hourly = input.salary / nominalHours;
+  const breakEvenHourly = targetGross / billableHours;
+  const multiplier = w2Hourly > 0 ? breakEvenHourly / w2Hourly : 0;
+
+  // S-Corp Form 2553 threshold estimate on projected 1099 net profit (gross minus business overhead).
+  const netProfit = Math.max(0, targetGross - overheadAnnual);
+  const seTaxable = netProfit * 0.9235;
+  const scheduleCSelfEmpTax = Math.min(seTaxable, ssWageBase) * 0.124 + seTaxable * 0.029;
+
+  // Illustrative reasonable W-2 salary: 60% of net profit with $45k practical floor when net allows.
+  const reasonableSalary = netProfit <= 0
+    ? 0
+    : Math.min(netProfit, Math.max(netProfit * 0.6, Math.min(netProfit, 45000)));
+  const sCorpFica = Math.min(reasonableSalary, ssWageBase) * 0.124 + reasonableSalary * 0.029;
+  const grossFicaSavings = Math.max(0, scheduleCSelfEmpTax - sCorpFica);
+  const netScorpSavings = grossFicaSavings - input.scorpCost;
+
+  let scorpTier = 'below';
+  if (netProfit >= 110000 && netScorpSavings >= 2000) scorpTier = 'candidate';
+  else if (netProfit >= 80000 && netScorpSavings > 0) scorpTier = 'near';
+
+  return {
+    input,
+    ssWageBase,
+    ssCapped,
+    employerFica,
+    healthAnnual,
+    matchAnnual,
+    overheadAnnual,
+    targetGross,
+    grossDelta,
+    nominalHours,
+    ptoHours,
+    workableHours,
+    adminHours,
+    billableHours,
+    billableWeekly,
+    w2Hourly,
+    breakEvenHourly,
+    multiplier,
+    netProfit,
+    scheduleCSelfEmpTax,
+    reasonableSalary,
+    sCorpFica,
+    grossFicaSavings,
+    netScorpSavings,
+    scorpTier
+  };
+}
+
+function parseHashState(hash) {
+  if (!hash || hash === '#') return null;
+  const params = new URLSearchParams(String(hash).replace(/^#/, ''));
+  const map = {
+    salary: params.get('salary'),
+    healthMonthly: params.get('health'),
+    matchPct: params.get('match'),
+    ptoDays: params.get('pto'),
+    adminPct: params.get('admin'),
+    taxYear: params.get('year'),
+    overhead: params.get('overhead'),
+    scorpCost: params.get('scorp')
+  };
+  const hasAny = Object.values(map).some(v => v !== null);
+  if (!hasAny) return null;
+  const parsed = {};
+  for (const [key, val] of Object.entries(map)) {
+    if (val !== null && val !== '') parsed[key] = Number(val);
+  }
+  return sanitizeInput(parsed);
+}
+
+function buildShareHash(input) {
+  const params = new URLSearchParams({
+    salary: String(Math.round(input.salary)),
+    health: String(Math.round(input.healthMonthly)),
+    match: String(input.matchPct),
+    pto: String(Math.round(input.ptoDays)),
+    admin: String(input.adminPct),
+    year: String(input.taxYear)
+  });
+  if (input.overhead > 0) params.set('overhead', String(Math.round(input.overhead)));
+  if (input.scorpCost !== DEFAULTS.scorpCost) params.set('scorp', String(Math.round(input.scorpCost)));
+  return '#' + params.toString();
+}
+
+if (typeof document !== 'undefined') {
+  const el = id => document.getElementById(id);
+  const storageKey = 'us-w2-vs-1099.state.v1';
+  const dialog = document.querySelector('dialog');
+  const toast = el('toast');
+  const toastText = el('toastText');
+  const undoReset = el('undoReset');
+  let toastTimer = 0;
+  let lastSnapshot = null;
+
+  const usd0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const usd2 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const intFmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  const dec1 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const dec2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const fmt0 = n => usd0.format(Math.round(n));
+  const fmt2 = n => usd2.format(n);
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    if (!toast) return;
+    toast.classList.remove('show');
+    if (undoReset) undoReset.hidden = true;
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }
+
+  function showToast(message, options = {}) {
+    if (!toast || !toastText) return;
+    clearTimeout(toastTimer);
+    toastText.textContent = String(message ?? '');
+    if (undoReset) undoReset.hidden = !options.withUndo;
+    if (typeof toast.showPopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      try { toast.showPopover(); } catch {}
+    }
+    toast.classList.add('show');
+    toastTimer = setTimeout(hideToast, options.durationMs ?? 1800);
+  }
+
+  function loadInitialState() {
+    const fromHash = parseHashState(location.hash);
+    if (fromHash) return fromHash;
+    try {
+      const saved = localStorage.getItem('archive:us-w2-vs-1099:v001:' + storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') return sanitizeInput(parsed);
+      }
+    } catch {}
+    return { ...DEFAULTS };
+  }
+
+  function saveState(input) {
+    try {
+      localStorage.setItem('archive:us-w2-vs-1099:v001:' + storageKey, JSON.stringify({ schemaVersion: 1, ...input }));
+    } catch {}
+  }
+
+  let state = loadInitialState();
+
+  function syncInputs(input) {
+    el('salary').value = String(input.salary);
+    el('healthMonthly').value = String(input.healthMonthly);
+    el('matchPct').value = String(input.matchPct);
+    el('ptoDays').value = String(input.ptoDays);
+    el('adminPct').value = String(input.adminPct);
+    el('taxYear').value = String(input.taxYear);
+    el('overhead').value = String(input.overhead);
+    el('scorpCost').value = String(input.scorpCost);
+  }
+
+  function readInputs() {
+    return sanitizeInput({
+      salary: el('salary').value,
+      healthMonthly: el('healthMonthly').value,
+      matchPct: el('matchPct').value,
+      ptoDays: el('ptoDays').value,
+      adminPct: el('adminPct').value,
+      taxYear: el('taxYear').value,
+      overhead: el('overhead').value,
+      scorpCost: el('scorpCost').value
+    });
+  }
+
+  function render(calc) {
+    const { input } = calc;
+    el('hourlyRate').textContent = fmt2(calc.breakEvenHourly);
+    el('targetGross').textContent = fmt0(calc.targetGross);
+    el('grossDelta').textContent = '+' + fmt0(calc.grossDelta) + ' over W-2';
+    el('multiplier').textContent = calc.w2Hourly > 0 ? dec2.format(calc.multiplier) + '×' : '—';
+    el('w2Hourly').textContent = 'vs ' + fmt2(calc.w2Hourly) + '/hr W-2';
+    el('billableHours').textContent = intFmt.format(Math.round(calc.billableHours)) + ' hrs';
+    el('billableWeekly').textContent = dec1.format(calc.billableWeekly) + ' hrs/wk';
+
+    for (const chip of document.querySelectorAll('[data-preset]')) {
+      const match = Number(chip.dataset.preset) === Math.round(input.salary);
+      chip.setAttribute('aria-pressed', match ? 'true' : 'false');
+    }
+
+    el('bridgeYearTag').textContent = input.taxYear + ' IRS cap';
+    el('disclaimerCap').textContent = TAX_YEARS[input.taxYear].label;
+
+    // Proportional cost segments
+    const denom = Math.max(1, calc.targetGross);
+    const segs = [
+      ['barSalary', input.salary],
+      ['barFica', calc.employerFica],
+      ['barHealth', calc.healthAnnual],
+      ['barMatch', calc.matchAnnual],
+      ['barOverhead', calc.overheadAnnual]
+    ];
+    for (const [id, val] of segs) {
+      const node = el(id);
+      if (node) node.style.flexGrow = String(Math.max(0, val / denom));
+    }
+    el('legendOverhead').hidden = calc.overheadAnnual <= 0;
+    el('bdOverheadRow').hidden = calc.overheadAnnual <= 0;
+
+    el('bdSalary').textContent = fmt0(input.salary);
+    el('bdFica').textContent = '+' + fmt0(calc.employerFica);
+    el('bdFicaNote').textContent = calc.ssCapped
+      ? '(6.2% SS capped at ' + fmt0(calc.ssWageBase) + ' + 1.45% Med)'
+      : '(6.2% SS + 1.45% Medicare)';
+    el('bdHealth').textContent = '+' + fmt0(calc.healthAnnual);
+    el('bdMatch').textContent = '+' + fmt0(calc.matchAnnual);
+    el('bdOverhead').textContent = '+' + fmt0(calc.overheadAnnual);
+    el('bdTotal').textContent = fmt0(calc.targetGross);
+    el('bdBillable').textContent = intFmt.format(Math.round(calc.billableHours)) + ' hrs';
+    el('bdHoursNote').textContent = '(' + intFmt.format(calc.nominalHours) + ' − ' +
+      intFmt.format(Math.round(calc.ptoHours)) + ' PTO − ' +
+      intFmt.format(Math.round(calc.adminHours)) + ' admin)';
+
+    // S-Corp threshold card
+    const badge = el('scorpBadge');
+    badge.dataset.tier = calc.scorpTier;
+    if (calc.scorpTier === 'candidate') {
+      badge.textContent = 'S-Corp candidate';
+      el('scorpHeadline').textContent =
+        'Net 1099 profit clears the practical ~$85k–$110k S-Corp threshold. Electing Form 2553 could save roughly ' +
+        fmt0(calc.netScorpSavings) + '/yr in SE tax after payroll & filing costs.';
+    } else if (calc.scorpTier === 'near') {
+      badge.textContent = 'Near inflection';
+      el('scorpHeadline').textContent =
+        'Net profit sits near the ~$85k–$110k S-Corp inflection zone. Run exact state fees and QBI trade-offs with a CPA before electing Form 2553.';
+    } else {
+      badge.textContent = 'Below threshold';
+      el('scorpHeadline').textContent =
+        'Stay Sole Prop / LLC for now. At this net profit, estimated S-Corp payroll and 1120-S admin costs outweigh the FICA savings.';
+    }
+
+    el('scorpNetProfit').textContent = fmt0(calc.netProfit);
+    el('scorpSeTax').textContent = fmt0(calc.scheduleCSelfEmpTax);
+    el('scorpFicaTax').textContent = fmt0(calc.sCorpFica);
+    el('scorpSalaryNote').textContent = '(on ' + fmt0(calc.reasonableSalary) + ' W-2 split)';
+    el('scorpAdminNote').textContent = '(less ' + fmt0(input.scorpCost) + ' admin)';
+    el('scorpSavings').textContent = (calc.netScorpSavings >= 0 ? '+' : '−') +
+      fmt0(Math.abs(calc.netScorpSavings)) + ' / yr';
+  }
+
+  function update(persist = true) {
+    state = readInputs();
+    if (persist) saveState(state);
+    render(calculateBreakdown(state));
+  }
+
+  function buildShareUrl(input) {
+    const base = location.protocol === 'file:'
+      ? 'https://peterkuo.github.io/us-w2-vs-1099/'
+      : location.origin + location.pathname;
+    return base + buildShareHash(input);
+  }
+
+  function buildSummaryText(calc) {
+    const { input } = calc;
+    const savingsLabel = calc.netScorpSavings > 0
+      ? 'S-Corp est. net savings: +' + fmt0(calc.netScorpSavings) + '/yr'
+      : 'S-Corp: Below threshold';
+    return [
+      'US W-2 vs 1099 Break-Even Summary (Estimate only)',
+      'W-2 Salary: ' + fmt0(input.salary) + '/yr (' + fmt2(calc.w2Hourly) + '/hr nominal)',
+      'Break-Even 1099 Rate: ' + fmt2(calc.breakEvenHourly) + '/hr (' + dec2.format(calc.multiplier) + '×)',
+      'Target 1099 Gross: ' + fmt0(calc.targetGross) + '/yr across ' +
+        intFmt.format(Math.round(calc.billableHours)) + ' billable hrs (' +
+        Math.round(input.ptoDays) + ' PTO days, ' + input.adminPct + '% admin)',
+      'Includes: Employer FICA ' + fmt0(calc.employerFica) + ', Health ' + fmt0(calc.healthAnnual) +
+        ', 401(k) Match ' + fmt0(calc.matchAnnual) + (calc.overheadAnnual > 0 ? ', Overhead ' + fmt0(calc.overheadAnnual) : ''),
+      savingsLabel,
+      buildShareUrl(input)
+    ].join('\n');
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  // Version display & feedback link setup
+  const releaseStr = typeof RELEASE === 'string' ? RELEASE : 'v001';
+  el('version').textContent = releaseStr + ' · Beta by TaiOne';
+  const activeVersion = el('activeVersion');
+  if (activeVersion) activeVersion.textContent = releaseStr;
+  const fb = el('feedback');
+  if (fb) {
+    const params = new URLSearchParams({ app: 'us-w2-vs-1099', v: releaseStr, lang: 'en' });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+
+  // Wire controls
+  for (const id of ['salary', 'healthMonthly', 'matchPct', 'ptoDays', 'adminPct', 'overhead', 'scorpCost']) {
+    el(id).addEventListener('input', () => update(true));
+  }
+  el('taxYear').addEventListener('change', () => update(true));
+
+  for (const chip of document.querySelectorAll('[data-preset]')) {
+    chip.addEventListener('click', () => {
+      el('salary').value = chip.dataset.preset;
+      update(true);
+    });
+  }
+
+  el('copySummary').addEventListener('click', async () => {
+    const calc = calculateBreakdown(state);
+    const copied = await copyText(buildSummaryText(calc));
+    showToast(copied ? 'Summary copied to clipboard' : 'Summary ready (' + fmt2(calc.breakEvenHourly) + '/hr)');
+  });
+
+  el('shareCalc').addEventListener('click', async () => {
+    const calc = calculateBreakdown(state);
+    const url = buildShareUrl(calc.input);
+    const summary = 'Break-even 1099 rate for a ' + fmt0(calc.input.salary) + ' W-2: ' +
+      fmt2(calc.breakEvenHourly) + '/hr (' + fmt0(calc.targetGross) + '/yr).';
+    if (location.protocol !== 'file:' && location.hash !== buildShareHash(calc.input)) {
+      try { history.replaceState(null, '', buildShareHash(calc.input)); } catch {}
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'W-2 vs 1099 True Rate Calc',
+          text: summary,
+          url
+        });
+        showToast('Calculation shared');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const copied = await copyText(summary + '\n' + url);
+    showToast(copied ? 'Share link & summary copied' : 'Link updated in address bar');
+  });
+
+  el('resetCalc').addEventListener('click', () => {
+    lastSnapshot = { ...state };
+    state = { ...DEFAULTS };
+    syncInputs(state);
+    saveState(state);
+    if (location.protocol !== 'file:' && location.hash) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+    }
+    render(calculateBreakdown(state));
+    showToast('Reset to defaults', { withUndo: true, durationMs: 4500 });
+  });
+
+  undoReset.addEventListener('click', () => {
+    if (!lastSnapshot) return;
+    state = { ...lastSnapshot };
+    lastSnapshot = null;
+    syncInputs(state);
+    saveState(state);
+    render(calculateBreakdown(state));
+    showToast('Previous values restored');
+  });
+
+  el('help').addEventListener('click', () => dialog.showModal());
+
+  // Keyboard shortcuts: '?' opens Help when not typing in a field; Esc closes dialog naturally.
+  document.addEventListener('keydown', event => {
+    if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const active = document.activeElement;
+      if (active && active.matches('input, select, textarea')) return;
+      if (!dialog.open) {
+        event.preventDefault();
+        dialog.showModal();
+      }
+    }
+  });
+
+  window.addEventListener('error', () => {
+    showToast('Calculation error — tap Reset if needed', { durationMs: 3200 });
+  });
+
+  window.addEventListener('unhandledrejection', () => {
+    showToast('Action could not complete offline', { durationMs: 2600 });
+  });
+
+  syncInputs(state);
+  render(calculateBreakdown(state));
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { TAX_YEARS, DEFAULTS, sanitizeInput, calculateBreakdown, parseHashState, buildShareHash };
+}
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'us-w2-vs-1099-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
