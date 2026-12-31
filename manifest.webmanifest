@@ -1,22 +1,29 @@
 {
-  "name": "W-2 vs 1099 True Rate Calc",
-  "short_name": "W-2 vs 1099",
-  "lang": "en-US",
-  "start_url": "./",
+  "name": "W-2 vs 1099 Rate Calc (US)",
+  "short_name": "W-2 vs 1099 Calc",
+  "description": "Compare 2026 US W-2 FICA vs 1099-NEC Schedule SE tax ($184,500 SS cap, 92.35% base), 50% SE deduction, IRC Sec. 199A 20% QBI ($201,750 Single / $403,500 MFJ), 0.9% Additional Medicare, and break-even 1099 hourly rate offline.",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f3ec",
-  "theme_color": "#f5f3ec",
+  "background_color": "#f7f7f4",
+  "theme_color": "#1d4ed8",
   "icons": [
+    {
+      "src": "./icons/app-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
     {
       "src": "./icons/app-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "./icons/app-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

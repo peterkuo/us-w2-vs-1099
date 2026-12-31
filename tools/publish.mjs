@@ -8,7 +8,7 @@ export { nextVersion };
 import { validateDirectoryNames } from './directory-names.mjs';
 
 function git(...args) {
-  return execFileSync('git', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] }).trim();
+  return execFileSync('git', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'], windowsHide: true }).trim();
 }
 
 // tools/ is one level below the app, and webapp-kit is its sibling.
@@ -20,7 +20,7 @@ function syncDirectory() {
   if (/\/webApps(?:\.git)?$/i.test(origin)) return;
   const script = fileURLToPath(directoryTool);
   if (!existsSync(script)) throw Error('App pushed. Restore the sibling webapp-kit and retry to sync the public directory.');
-  execFileSync(process.execPath,[script],{stdio:'inherit'});
+  execFileSync(process.execPath,[script],{stdio:'inherit',windowsHide:true});
 }
 
 function publish() {
@@ -48,7 +48,7 @@ function publish() {
   }
   // Archive the previous public build, never the current preview.
   const releaseFiles = prior ? archiveRelease(remote) : [];
-  execFileSync(process.execPath, ['--test', 'tools/verify.mjs'], { stdio: 'inherit' });
+  execFileSync(process.execPath, ['--test', 'tools/verify.mjs'], { stdio: 'inherit', windowsHide: true });
   if (releaseFiles.length && git('status', '--porcelain', '--', ...releaseFiles)) {
     git('add', '--', ...releaseFiles);
     git('diff', '--cached', '--check');

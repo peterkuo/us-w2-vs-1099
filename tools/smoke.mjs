@@ -1,8 +1,13 @@
+import {checkVisibilityAndReachability,checkVisibleButtonsLiveness} from './control-check.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isAllowedPreviewFile } from './preview.mjs';
+import { loadProfile } from './test-profile.mjs';
+import { offlineMatch, isolateShare } from './offline-check.mjs';
+const offlineStateReason = ''; // R241: per-product approved basis only. Strict by default.
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -54,129 +59,23 @@ async function attachListenerTracker(page) {
   });
 }
 
-async function checkVisibilityAndReachability(page, failures, vpName) {
-  const issues = await page.evaluate(isMobile => {
-    const out = [];
-    const controls = [...document.querySelectorAll('button, select, input:not([type="hidden"]), a[href]')];
-    for (const el of controls) {
-      if (el.disabled || el.hasAttribute('data-smoke-skip')) continue;
-      const style = getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue;
-      if (el.closest('dialog:not([open])')) continue;
-      const initialRect = el.getBoundingClientRect();
-      if (initialRect.width === 0 && initialRect.height === 0) continue;
-
-      const label = `#${el.id || '(no-id)'} ("${(el.textContent || el.getAttribute('aria-label') || el.value || '').trim().slice(0, 24)}")`;
-
-      // Scroll into view to verify reachability
-      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-      const rect = el.getBoundingClientRect();
-
-      if (rect.left < -1 || rect.right > window.innerWidth + 1 || rect.top < -1 || rect.bottom > window.innerHeight + 1) {
-        out.push(`OFFSCREEN CONTROL ${label}: rect(${Math.round(rect.left)},${Math.round(rect.top)},${Math.round(rect.right)},${Math.round(rect.bottom)}) vs viewport(${window.innerWidth}x${window.innerHeight})`);
-        continue;
-      }
-
-      // Check clipping by overflow:hidden/clip ancestors
-      let cur = el.parentElement;
-      while (cur && cur !== document.body && cur !== document.documentElement) {
-        const cs = getComputedStyle(cur);
-        const clipX = cs.overflowX === 'hidden' || cs.overflowX === 'clip';
-        const clipY = cs.overflowY === 'hidden' || cs.overflowY === 'clip';
-        if (clipX || clipY) {
-          const cr = cur.getBoundingClientRect();
-          const visW = Math.max(0, Math.min(rect.right, cr.right) - Math.max(rect.left, cr.left));
-          const visH = Math.max(0, Math.min(rect.bottom, cr.bottom) - Math.max(rect.top, cr.top));
-          if ((clipX && visW < rect.width * 0.9) || (clipY && visH < rect.height * 0.9)) {
-            out.push(`CLIPPED CONTROL ${label}: clipped by <${cur.tagName.toLowerCase()}${cur.id ? '#' + cur.id : ''}>`);
-            break;
-          }
-        }
-        cur = cur.parentElement;
-      }
-
-      // Hit-test center point
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const hit = document.elementFromPoint(cx, cy);
-      if (!hit || (hit !== el && !el.contains(hit) && !hit.contains(el))) {
-        const blocker = hit ? `<${hit.tagName.toLowerCase()}${hit.id ? '#' + hit.id : ''}>` : 'null';
-        out.push(`OCCLUDED CONTROL ${label}: center blocked by ${blocker}`);
-      }
-
-      // Minimum touch target check on mobile for buttons
-      if (isMobile && el.tagName === 'BUTTON' && (rect.width < 36 || rect.height < 36)) {
-        out.push(`TINY CONTROL ${label}: ${Math.round(rect.width)}x${Math.round(rect.height)}px (< 36px on mobile)`);
-      }
-    }
-    if (document.querySelector('dialog')) {
-      for (const id of ['toast', 'appToast']) {
-        const toastEl = document.getElementById(id);
-        if (toastEl && !toastEl.closest('dialog') && toastEl.getAttribute('popover') !== 'manual') {
-          out.push(`TOAST NOT TOP-LAYER #${id}: missing popover="manual" while <dialog> is present (R098)`);
-        }
-      }
-    }
-    window.scrollTo(0, 0);
-    return out;
-  }, vpName === 'mobile');
-
-  for (const msg of issues) failures.push(`[${vpName}] ${msg}`);
-}
-
-async function checkVisibleButtonsLiveness(page, failures, label = 'liveness') {
-  const count = await page.locator('button:visible:not([disabled]):not([data-smoke-skip])').count();
-  let checked = 0;
-  for (let i = 0; i < count; i++) {
-    const btn = page.locator('button:visible:not([disabled]):not([data-smoke-skip])').nth(i);
-    if (!(await btn.isVisible().catch(() => false))) continue;
-    const info = await btn.evaluate(el => ({
-      id: el.id || '',
-      text: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 30),
-      hasHandler: Boolean(
-        el.onclick ||
-        el.getAttribute('onclick') ||
-        el.closest('form[method="dialog"]') ||
-        (window.__smokeWired && window.__smokeWired.has(el))
-      )
-    }));
-    const before = await page.evaluate(() => ({
-      htmlLen: document.body.innerHTML.length,
-      text: document.body.innerText,
-      dialogs: [...document.querySelectorAll('dialog')].map(d => d.open).join(','),
-      storage: (() => { try { return JSON.stringify(localStorage); } catch { return ''; } })()
-    }));
-    try {
-      await btn.click({ timeout: 2000 });
-    } catch (err) {
-      failures.push(`[${label}] UNCLICKABLE button #${info.id} ("${info.text}"): ${err.message.split('\n')[0]}`);
-      continue;
-    }
-    const after = await page.evaluate(() => ({
-      htmlLen: document.body.innerHTML.length,
-      text: document.body.innerText,
-      dialogs: [...document.querySelectorAll('dialog')].map(d => d.open).join(','),
-      storage: (() => { try { return JSON.stringify(localStorage); } catch { return ''; } })()
-    }));
-    const changed =
-      before.htmlLen !== after.htmlLen ||
-      before.text !== after.text ||
-      before.dialogs !== after.dialogs ||
-      before.storage !== after.storage;
-    if (!info.hasHandler && !changed) {
-      failures.push(`[${label}] DEAD CONTROL: #${info.id || '(no-id)'} ("${info.text}") has no listener and produced no observable change`);
-    }
-    await page.evaluate(() => {
-      for (const d of document.querySelectorAll('dialog[open]')) d.close();
-    });
-    checked++;
-  }
-  return checked;
-}
-
 async function checkExtremeLocales(page, failures) {
   const select = page.locator('#language');
   if (!(await select.count())) return 0;
+  let openedDialog = false;
+  if (!(await select.isVisible().catch(() => false))) {
+    const helpBtn = page.locator('#help');
+    if (await helpBtn.count() && await helpBtn.isVisible().catch(() => false)) {
+      await helpBtn.click();
+      openedDialog = true;
+    } else {
+      await page.evaluate(() => {
+        const dlg = document.querySelector('#language')?.closest('dialog');
+        if (dlg && !dlg.open) dlg.showModal();
+      });
+      openedDialog = true;
+    }
+  }
   let tested = 0;
   for (const lang of ['de', 'ar']) {
     const hasOpt = await select.evaluate((el, code) => [...el.options].some(o => o.value === code), lang);
@@ -189,6 +88,11 @@ async function checkExtremeLocales(page, failures) {
     if (overflow) failures.push(`[locale:${lang}] horizontal overflow detected`);
     if (lang === 'ar' && dir !== 'rtl') failures.push(`[locale:ar] expected dir="rtl", got "${dir}"`);
     tested++;
+  }
+  if (openedDialog) {
+    await page.evaluate(() => {
+      for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    });
   }
   return tested;
 }
@@ -208,6 +112,7 @@ async function checkCorruptStorageResilience(page, failures) {
 }
 
 async function runBrowserSmoke() {
+  const plan=loadProfile(fileURLToPath(new URL('../',import.meta.url)));
   let playwright;
   try {
     playwright = await import('playwright');
@@ -233,19 +138,26 @@ async function runBrowserSmoke() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const url = `http://127.0.0.1:${port}/`;
-  const browser = await playwright.chromium.launch();
+  const chromium = playwright.chromium;
+  const useChrome = process.platform === 'win32' && !existsSync(chromium.executablePath());
+  const browser = await chromium.launch(useChrome ? { channel: 'chrome' } : {});
   const failures = [];
   let checkedButtons = 0;
   let checkedLocales = 0;
   let checkedOffline = false;
-  const viewports = [
+  let offlineButtons = 0;
+  const viewports = plan.viewports.length ? plan.viewports : [
     { name: 'desktop', width: 1280, height: 800 },
     { name: 'mobile', width: 390, height: 844 }
   ];
 
+  const pageOptions=vp=>({viewport:{width:vp.width,height:vp.height},deviceScaleFactor:vp.dpr??1,
+    isMobile:vp.mobile??false,hasTouch:vp.mobile??false,acceptDownloads:false});
+  const localeView=viewports.find(v=>v.mobile || v.name==='mobile')||viewports[0];
   try {
     for (const vp of viewports) {
-      const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
+      const page = await browser.newPage(pageOptions(vp));
+      const mark=await isolateShare(page,vp.name);
       await attachListenerTracker(page);
       page.on('console', msg => { if (msg.type() === 'error') failures.push(`[${vp.name}] console.error: ${msg.text()}`); });
       page.on('pageerror', err => failures.push(`[${vp.name}] pageerror: ${err.message}`));
@@ -253,31 +165,37 @@ async function runBrowserSmoke() {
       await page.goto(url, { waitUntil: 'networkidle' });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (overflow) failures.push(`[${vp.name}] horizontal overflow detected`);
-      await checkVisibilityAndReachability(page, failures, vp.name);
-      if (vp.name === 'desktop') {
-        checkedButtons = await checkVisibleButtonsLiveness(page, failures, 'liveness');
+      await checkVisibilityAndReachability(page, failures, vp.mobile?'mobile':vp.name);
+      if (vp===viewports[0]) {
+        checkedButtons = await checkVisibleButtonsLiveness(page, failures, 'liveness',mark);
         await checkCorruptStorageResilience(page, failures);
-      } else if (vp.name === 'mobile') {
+      }
+      if (vp===localeView) {
         checkedLocales = await checkExtremeLocales(page, failures);
       }
       await page.close();
     }
 
     const offlinePath = new URL('../offline.html', import.meta.url);
-    if (!existsSync(offlinePath)) failures.push('[offline] missing offline.html');
-    else {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    if (existsSync(offlinePath)) {
+      const page = await browser.newPage(pageOptions(viewports[0]));
+      const mark=await isolateShare(page,'file://');
       await attachListenerTracker(page);
       page.on('console', msg => { if (msg.type() === 'error') failures.push(`[offline] console.error: ${msg.text()}`); });
       page.on('pageerror', err => failures.push(`[offline] pageerror: ${err.message}`));
       await page.goto(offlinePath.href, { waitUntil: 'load' });
-      if (page.url() !== offlinePath.href) failures.push('[offline] unexpected document URL');
+      if (!offlineMatch(offlinePath.href,page.url(),offlineStateReason)) failures.push('[offline] unexpected document URL');
+      if (!await page.evaluate(() => document.body?.innerText.trim() || document.querySelector('canvas,svg,img')))
+        failures.push('[offline] blank document');
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (overflow) failures.push('[offline] horizontal overflow detected');
-      await checkVisibleButtonsLiveness(page, failures, 'offline-liveness');
+      await checkVisibilityAndReachability(page,failures,viewports[0].mobile?'mobile':'offline');
+      offlineButtons = await checkVisibleButtonsLiveness(page, failures, 'offline-liveness',mark);
+      if (offlineStateReason.trim() && !offlineButtons) failures.push('[offline] no controls exercised for state fragment');
+      if (!offlineMatch(offlinePath.href,page.url(),offlineStateReason)) failures.push('[offline] changed document URL');
       await page.close();
       checkedOffline = true;
-    }
+    } else failures.push('[offline] missing offline.html');
   } finally {
     await browser.close();
     server.close();
@@ -287,7 +205,7 @@ async function runBrowserSmoke() {
     console.error(`FAIL smoke (${failures.length} issues):\n` + failures.join('\n'));
     process.exit(1);
   }
-  console.log(`PASS smoke: desktop+mobile, ${checkedButtons} live buttons, corrupt-storage ok, ${checkedLocales} extreme locales(de/ar), file://offline=${checkedOffline}, 0 errors/overflow`);
+  console.log(`PASS smoke: ${viewports.length} viewports (R219 ${plan.status}, simulation only), ${checkedButtons} live buttons, corrupt-storage ok, ${checkedLocales} extreme locales(de/ar), file://offline=${checkedOffline}, ${offlineButtons} offline buttons, 0 errors/overflow, share=stub native=unverified`);
 }
 
 const urlFlag = process.argv.indexOf('--url');

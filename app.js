@@ -1,498 +1,473 @@
 'use strict';
 
-const TAX_YEARS = {
-  2026: { ssWageBase: 184500, label: '2026 IRS/SSA Social Security wage base ($184,500)' },
-  2025: { ssWageBase: 176100, label: '2025 IRS/SSA Social Security wage base ($176,100)' }
-};
+(() => {
+  const calc = globalThis.usW2Vs1099Calc;
+  const shell = globalThis.calcKitShell;
+  const desc = globalThis.CalculatorDescriptor;
+  if (!calc || !shell || !desc) return;
 
-const DEFAULTS = Object.freeze({
-  salary: 120000,
-  healthMonthly: 650,
-  matchPct: 4,
-  ptoDays: 25,
-  adminPct: 15,
-  taxYear: 2026,
-  overhead: 0,
-  scorpCost: 3000
-});
+  const { STORAGE_KEYS, PRESETS } = calc;
+  const FIELD_IDS = (desc.inputs || []).map(f => f.id);
+  const DEFAULT_STATE = Object.freeze(
+    Object.fromEntries((desc.inputs || []).map(f => [f.id, String(f.default)]))
+  );
 
-const LIMITS = {
-  salary: [0, 10000000],
-  healthMonthly: [0, 20000],
-  matchPct: [0, 100],
-  ptoDays: [0, 250],
-  adminPct: [0, 90],
-  overhead: [0, 500000],
-  scorpCost: [0, 50000]
-};
-
-function clampNumber(value, min, max, fallback) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.min(max, Math.max(min, num));
-}
-
-function sanitizeInput(raw = {}) {
-  const yearNum = Number(raw.taxYear);
-  const taxYear = Object.hasOwn(TAX_YEARS, yearNum) ? yearNum : DEFAULTS.taxYear;
-  return {
-    salary: clampNumber(raw.salary, ...LIMITS.salary, DEFAULTS.salary),
-    healthMonthly: clampNumber(raw.healthMonthly, ...LIMITS.healthMonthly, DEFAULTS.healthMonthly),
-    matchPct: clampNumber(raw.matchPct, ...LIMITS.matchPct, DEFAULTS.matchPct),
-    ptoDays: clampNumber(raw.ptoDays, ...LIMITS.ptoDays, DEFAULTS.ptoDays),
-    adminPct: clampNumber(raw.adminPct, ...LIMITS.adminPct, DEFAULTS.adminPct),
-    taxYear,
-    overhead: clampNumber(raw.overhead, ...LIMITS.overhead, DEFAULTS.overhead),
-    scorpCost: clampNumber(raw.scorpCost, ...LIMITS.scorpCost, DEFAULTS.scorpCost)
-  };
-}
-
-function calculateBreakdown(raw = {}) {
-  const input = sanitizeInput(raw);
-  const yearMeta = TAX_YEARS[input.taxYear];
-  const ssWageBase = yearMeta.ssWageBase;
-
-  // Employer 7.65% FICA: 6.2% Social Security up to wage base + 1.45% Medicare on all wages.
-  const ssTax = Math.min(input.salary, ssWageBase) * 0.062;
-  const medicareTax = input.salary * 0.0145;
-  const employerFica = ssTax + medicareTax;
-  const ssCapped = input.salary > ssWageBase;
-
-  const healthAnnual = input.healthMonthly * 12;
-  const matchAnnual = input.salary * (input.matchPct / 100);
-  const overheadAnnual = input.overhead;
-
-  const targetGross = input.salary + employerFica + healthAnnual + matchAnnual + overheadAnnual;
-  const grossDelta = targetGross - input.salary;
-
-  // Billable hours: 2,080 nominal hours minus PTO (days * 8) and non-billable admin share.
-  const nominalHours = 2080;
-  const ptoHours = input.ptoDays * 8;
-  const workableHours = Math.max(8, nominalHours - ptoHours);
-  const adminHours = workableHours * (input.adminPct / 100);
-  const billableHours = Math.max(1, workableHours - adminHours);
-  const billableWeekly = billableHours / 52;
-
-  const w2Hourly = input.salary / nominalHours;
-  const breakEvenHourly = targetGross / billableHours;
-  const multiplier = w2Hourly > 0 ? breakEvenHourly / w2Hourly : 0;
-
-  // S-Corp Form 2553 threshold estimate on projected 1099 net profit (gross minus business overhead).
-  const netProfit = Math.max(0, targetGross - overheadAnnual);
-  const seTaxable = netProfit * 0.9235;
-  const scheduleCSelfEmpTax = Math.min(seTaxable, ssWageBase) * 0.124 + seTaxable * 0.029;
-
-  // Illustrative reasonable W-2 salary: 60% of net profit with $45k practical floor when net allows.
-  const reasonableSalary = netProfit <= 0
-    ? 0
-    : Math.min(netProfit, Math.max(netProfit * 0.6, Math.min(netProfit, 45000)));
-  const sCorpFica = Math.min(reasonableSalary, ssWageBase) * 0.124 + reasonableSalary * 0.029;
-  const grossFicaSavings = Math.max(0, scheduleCSelfEmpTax - sCorpFica);
-  const netScorpSavings = grossFicaSavings - input.scorpCost;
-
-  let scorpTier = 'below';
-  if (netProfit >= 110000 && netScorpSavings >= 2000) scorpTier = 'candidate';
-  else if (netProfit >= 80000 && netScorpSavings > 0) scorpTier = 'near';
-
-  return {
-    input,
-    ssWageBase,
-    ssCapped,
-    employerFica,
-    healthAnnual,
-    matchAnnual,
-    overheadAnnual,
-    targetGross,
-    grossDelta,
-    nominalHours,
-    ptoHours,
-    workableHours,
-    adminHours,
-    billableHours,
-    billableWeekly,
-    w2Hourly,
-    breakEvenHourly,
-    multiplier,
-    netProfit,
-    scheduleCSelfEmpTax,
-    reasonableSalary,
-    sCorpFica,
-    grossFicaSavings,
-    netScorpSavings,
-    scorpTier
-  };
-}
-
-function parseHashState(hash) {
-  if (!hash || hash === '#') return null;
-  const params = new URLSearchParams(String(hash).replace(/^#/, ''));
-  const map = {
-    salary: params.get('salary'),
-    healthMonthly: params.get('health'),
-    matchPct: params.get('match'),
-    ptoDays: params.get('pto'),
-    adminPct: params.get('admin'),
-    taxYear: params.get('year'),
-    overhead: params.get('overhead'),
-    scorpCost: params.get('scorp')
-  };
-  const hasAny = Object.values(map).some(v => v !== null);
-  if (!hasAny) return null;
-  const parsed = {};
-  for (const [key, val] of Object.entries(map)) {
-    if (val !== null && val !== '') parsed[key] = Number(val);
-  }
-  return sanitizeInput(parsed);
-}
-
-function buildShareHash(input) {
-  const params = new URLSearchParams({
-    salary: String(Math.round(input.salary)),
-    health: String(Math.round(input.healthMonthly)),
-    match: String(input.matchPct),
-    pto: String(Math.round(input.ptoDays)),
-    admin: String(input.adminPct),
-    year: String(input.taxYear)
-  });
-  if (input.overhead > 0) params.set('overhead', String(Math.round(input.overhead)));
-  if (input.scorpCost !== DEFAULTS.scorpCost) params.set('scorp', String(Math.round(input.scorpCost)));
-  return '#' + params.toString();
-}
-
-if (typeof document !== 'undefined') {
-  const el = id => document.getElementById(id);
-  const storageKey = 'us-w2-vs-1099.state.v1';
-  const dialog = document.querySelector('dialog');
-  const toast = el('toast');
-  const toastText = el('toastText');
-  const undoReset = el('undoReset');
-  let toastTimer = 0;
-  let lastSnapshot = null;
-
-  const usd0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-  const usd2 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const intFmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-  const dec1 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const dec2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  const fmt0 = n => usd0.format(Math.round(n));
-  const fmt2 = n => usd2.format(n);
-
-  function hideToast() {
-    clearTimeout(toastTimer);
-    if (!toast) return;
-    toast.classList.remove('show');
-    if (undoReset) undoReset.hidden = true;
-    if (typeof toast.hidePopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    }
+  function createDefaultState() {
+    return { ...DEFAULT_STATE };
   }
 
-  function showToast(message, options = {}) {
-    if (!toast || !toastText) return;
-    clearTimeout(toastTimer);
-    toastText.textContent = String(message ?? '');
-    if (undoReset) undoReset.hidden = !options.withUndo;
-    if (typeof toast.showPopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-      try { toast.showPopover(); } catch {}
-    }
-    toast.classList.add('show');
-    toastTimer = setTimeout(hideToast, options.durationMs ?? 1800);
-  }
-
-  function loadInitialState() {
-    const fromHash = parseHashState(location.hash);
-    if (fromHash) return fromHash;
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') return sanitizeInput(parsed);
+  const stateSchema = {
+    isValidV2: raw => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+      for (const k of FIELD_IDS) {
+        if (!Object.prototype.hasOwnProperty.call(raw, k)) return false;
+        if (typeof raw[k] !== 'string') return false;
       }
-    } catch {}
-    return { ...DEFAULTS };
+      return calc.compute(raw).ok === true;
+    },
+    runtimeToV2: rt => Object.fromEntries(FIELD_IDS.map(k => [k, String(rt[k] ?? '')])),
+    v2ToRuntime: v2 => Object.fromEntries(FIELD_IDS.map(k => [k, String(v2[k] ?? '')]))
+  };
+
+  const storage = shell.createStorageAdapter(STORAGE_KEYS, stateSchema);
+  let currentLang = 'en';
+  let runtime = createDefaultState();
+  let drafts = {};
+  let undoSnapshot = null;
+  let undoTimer = null;
+  let lastResult = null;
+
+  function getDict() {
+    const m = typeof messages !== 'undefined' ? messages : {};
+    return m[currentLang] || m.en || {};
   }
 
-  function saveState(input) {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({ schemaVersion: 1, ...input }));
-    } catch {}
+  function formatUsdCents(cents) {
+    const n = Number(cents);
+    if (!Number.isFinite(n)) return '—';
+    const neg = n < 0;
+    const abs = Math.round(Math.abs(n));
+    const whole = Math.floor(abs / 100);
+    const rem = String(abs % 100).padStart(2, '0');
+    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-$' : '$') + grouped + '.' + rem;
   }
 
-  let state = loadInitialState();
-
-  function syncInputs(input) {
-    el('salary').value = String(input.salary);
-    el('healthMonthly').value = String(input.healthMonthly);
-    el('matchPct').value = String(input.matchPct);
-    el('ptoDays').value = String(input.ptoDays);
-    el('adminPct').value = String(input.adminPct);
-    el('taxYear').value = String(input.taxYear);
-    el('overhead').value = String(input.overhead);
-    el('scorpCost').value = String(input.scorpCost);
+  function formatInt(n) {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return '—';
+    return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
-  function readInputs() {
-    return sanitizeInput({
-      salary: el('salary').value,
-      healthMonthly: el('healthMonthly').value,
-      matchPct: el('matchPct').value,
-      ptoDays: el('ptoDays').value,
-      adminPct: el('adminPct').value,
-      taxYear: el('taxYear').value,
-      overhead: el('overhead').value,
-      scorpCost: el('scorpCost').value
+  function setLang(lang, persist = true) {
+    currentLang = (lang === 'es' || lang === 'zh-TW') ? lang : 'en';
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = 'ltr';
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = currentLang;
+    if (persist) storage.safeSet(STORAGE_KEYS.lang, currentLang);
+    const d = getDict();
+    if (d.title) document.title = d.title;
+    document.querySelectorAll('[data-text]').forEach(el => {
+      const k = el.dataset.text;
+      if (k && d[k]) el.textContent = d[k];
     });
+    document.querySelectorAll('[data-title]').forEach(el => {
+      const k = el.dataset.title;
+      if (k && d[k]) el.title = d[k];
+    });
+    render();
   }
 
-  function render(calc) {
-    const { input } = calc;
-    el('hourlyRate').textContent = fmt2(calc.breakEvenHourly);
-    el('targetGross').textContent = fmt0(calc.targetGross);
-    el('grossDelta').textContent = '+' + fmt0(calc.grossDelta) + ' over W-2';
-    el('multiplier').textContent = calc.w2Hourly > 0 ? dec2.format(calc.multiplier) + '×' : '—';
-    el('w2Hourly').textContent = 'vs ' + fmt2(calc.w2Hourly) + '/hr W-2';
-    el('billableHours').textContent = intFmt.format(Math.round(calc.billableHours)) + ' hrs';
-    el('billableWeekly').textContent = dec1.format(calc.billableWeekly) + ' hrs/wk';
+  function armUndo(prevRuntime, prevDrafts) {
+    undoSnapshot = { runtime: { ...prevRuntime }, drafts: { ...prevDrafts } };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoSnapshot = null; renderAlerts(); }, 8000);
+  }
 
-    for (const chip of document.querySelectorAll('[data-preset]')) {
-      const match = Number(chip.dataset.preset) === Math.round(input.salary);
-      chip.setAttribute('aria-pressed', match ? 'true' : 'false');
+  function syncInputsToDom() {
+    const st = storage.getState();
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const val = Object.prototype.hasOwnProperty.call(drafts, id) ? drafts[id] : runtime[id];
+      if (el.value !== String(val)) el.value = String(val);
+      el.setAttribute('aria-invalid', Object.prototype.hasOwnProperty.call(drafts, id) ? 'true' : 'false');
+    });
+
+    const toggle = document.getElementById('saveToggle');
+    if (toggle) toggle.checked = st.storageOptIn;
+    const hasSavedControls = st.storageOptIn || st.storageCorruptError || st.conflictPending || st.clearFailedError;
+    const clearBtn = document.getElementById('clearSavedBtn');
+    const confirmBtn = document.getElementById('confirmClearBtn');
+    const cancelBtn = document.getElementById('cancelClearBtn');
+    if (clearBtn) clearBtn.hidden = !hasSavedControls || st.pendingClearConfirm;
+    if (confirmBtn) confirmBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+    if (cancelBtn) cancelBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+  }
+
+  function renderAlerts() {
+    const host = document.getElementById('alertHost');
+    if (!host) return;
+    host.textContent = '';
+    const d = getDict();
+    const st = storage.getState();
+
+    if (undoSnapshot) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.undoNotice;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-sm';
+      btn.textContent = d.undoBtn;
+      btn.onclick = () => {
+        if (!undoSnapshot) return;
+        runtime = { ...undoSnapshot.runtime };
+        drafts = { ...undoSnapshot.drafts };
+        undoSnapshot = null;
+        clearTimeout(undoTimer);
+        if (storage.getState().storageOptIn && Object.keys(drafts).length === 0) {
+          storage.writeStateV2(runtime, false);
+        }
+        render();
+      };
+      box.append(p, btn);
+      host.appendChild(box);
     }
 
-    el('bridgeYearTag').textContent = input.taxYear + ' IRS cap';
-    el('disclaimerCap').textContent = TAX_YEARS[input.taxYear].label;
+    if (st.clearFailedError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.clearFailedNotice;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn-sm btn-danger';
+      retryBtn.textContent = d.retryClear;
+      retryBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+      box.append(p, retryBtn);
+      host.appendChild(box);
+    }
 
-    // Proportional cost segments
-    const denom = Math.max(1, calc.targetGross);
-    const segs = [
-      ['barSalary', input.salary],
-      ['barFica', calc.employerFica],
-      ['barHealth', calc.healthAnnual],
-      ['barMatch', calc.matchAnnual],
-      ['barOverhead', calc.overheadAnnual]
+    if (st.storageCorruptError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.corruptNotice;
+      if (!st.pendingRecoverConfirm) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'btn-sm';
+        startBtn.textContent = d.recoverDefaults;
+        startBtn.onclick = () => { storage.setPendingRecoverConfirm(true); renderAlerts(); };
+        box.append(p, startBtn);
+      } else {
+        const clearOnlyBtn = document.createElement('button');
+        clearOnlyBtn.type = 'button';
+        clearOnlyBtn.className = 'btn-sm btn-danger';
+        clearOnlyBtn.textContent = d.clearCorruptOnly;
+        clearOnlyBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+        const clearResetBtn = document.createElement('button');
+        clearResetBtn.type = 'button';
+        clearResetBtn.className = 'btn-sm btn-danger';
+        clearResetBtn.textContent = d.resetInputsToo;
+        clearResetBtn.onclick = () => {
+          armUndo(runtime, drafts);
+          if (storage.clearAllAppStorage()) {
+            runtime = createDefaultState();
+            drafts = {};
+          }
+          render();
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-sm';
+        cancelBtn.textContent = d.cancelBtn;
+        cancelBtn.onclick = () => { storage.setPendingRecoverConfirm(false); renderAlerts(); };
+        box.append(p, clearOnlyBtn, clearResetBtn, cancelBtn);
+      }
+      host.appendChild(box);
+    }
+
+    if (st.conflictPending) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.conflictNotice;
+      const reloadBtn = document.createElement('button');
+      reloadBtn.type = 'button';
+      reloadBtn.className = 'btn-sm';
+      reloadBtn.textContent = d.reloadLatest;
+      reloadBtn.onclick = () => {
+        const loaded = storage.reloadLatestFromStorage();
+        if (loaded.ok) { runtime = loaded.runtime; drafts = {}; }
+        render();
+      };
+      const overwriteBtn = document.createElement('button');
+      overwriteBtn.type = 'button';
+      overwriteBtn.className = 'btn-sm';
+      overwriteBtn.textContent = d.overwriteSaved;
+      overwriteBtn.onclick = () => {
+        storage.clearConflict();
+        storage.writeStateV2(runtime, true, true);
+        render();
+      };
+      box.append(p, reloadBtn, overwriteBtn);
+      host.appendChild(box);
+    }
+  }
+
+  function render() {
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    if (mBox) mBox.hidden = true;
+    if (mArea) mArea.value = '';
+
+    syncInputsToDom();
+    renderAlerts();
+
+    const d = getDict();
+    const res = calc.evaluateRuntimeWithDrafts(runtime, drafts);
+    lastResult = res;
+
+    const statusEl = document.getElementById('statusBanner');
+    const actionBtns = ['copyBtn', 'csvBtn', 'printBtn'].map(id => document.getElementById(id));
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const OUTPUT_IDS = [
+      'msSeTaxVal', 'msQbiDedVal', 'msRateVal',
+      'kpiSeTaxVal', 'kpiQbiDedVal', 'kpiW2FicaVal', 'kpiRateVal',
+      'rowW2SsVal', 'rowW2MedVal', 'rowW2TotalVal',
+      'rowSeBaseVal', 'row1099SsVal', 'row1099MedVal', 'row1099TotalVal',
+      'rowHalfSeVal', 'rowQbiDedVal', 'rowTotalDedVal', 'rowTargetGrossVal'
     ];
-    for (const [id, val] of segs) {
-      const node = el(id);
-      if (node) node.style.flexGrow = String(Math.max(0, val / denom));
+
+    if (!res.ok) {
+      if (res.errorField) {
+        const badEl = document.getElementById(res.errorField);
+        if (badEl) badEl.setAttribute('aria-invalid', 'true');
+      }
+      if (statusEl) {
+        statusEl.className = 'status-banner status-danger';
+        statusEl.textContent = d.errInvalidInput + (res.errorField ? ' (' + res.errorField + ')' : '');
+      }
+      OUTPUT_IDS.forEach(id => setText(id, '—'));
+      actionBtns.forEach(b => { if (b) b.disabled = true; });
+      return;
     }
-    el('legendOverhead').hidden = calc.overheadAnnual <= 0;
-    el('bdOverheadRow').hidden = calc.overheadAnnual <= 0;
+    actionBtns.forEach(b => { if (b) b.disabled = false; });
 
-    el('bdSalary').textContent = fmt0(input.salary);
-    el('bdFica').textContent = '+' + fmt0(calc.employerFica);
-    el('bdFicaNote').textContent = calc.ssCapped
-      ? '(6.2% SS capped at ' + fmt0(calc.ssWageBase) + ' + 1.45% Med)'
-      : '(6.2% SS + 1.45% Medicare)';
-    el('bdHealth').textContent = '+' + fmt0(calc.healthAnnual);
-    el('bdMatch').textContent = '+' + fmt0(calc.matchAnnual);
-    el('bdOverhead').textContent = '+' + fmt0(calc.overheadAnnual);
-    el('bdTotal').textContent = fmt0(calc.targetGross);
-    el('bdBillable').textContent = intFmt.format(Math.round(calc.billableHours)) + ' hrs';
-    el('bdHoursNote').textContent = '(' + intFmt.format(calc.nominalHours) + ' − ' +
-      intFmt.format(Math.round(calc.ptoHours)) + ' PTO − ' +
-      intFmt.format(Math.round(calc.adminHours)) + ' admin)';
+    setText('msSeTaxVal', formatUsdCents(res.c1099SeTaxCents));
+    setText('msQbiDedVal', formatUsdCents(res.qbiDedCents));
+    setText('msRateVal', formatUsdCents(res.breakEvenHourlyCents) + '/hr');
 
-    // S-Corp threshold card
-    const badge = el('scorpBadge');
-    badge.dataset.tier = calc.scorpTier;
-    if (calc.scorpTier === 'candidate') {
-      badge.textContent = 'S-Corp candidate';
-      el('scorpHeadline').textContent =
-        'Net 1099 profit clears the practical ~$85k–$110k S-Corp threshold. Electing Form 2553 could save roughly ' +
-        fmt0(calc.netScorpSavings) + '/yr in SE tax after payroll & filing costs.';
-    } else if (calc.scorpTier === 'near') {
-      badge.textContent = 'Near inflection';
-      el('scorpHeadline').textContent =
-        'Net profit sits near the ~$85k–$110k S-Corp inflection zone. Run exact state fees and QBI trade-offs with a CPA before electing Form 2553.';
+    setText('kpiSeTaxVal', formatUsdCents(res.c1099SeTaxCents));
+    setText('kpiQbiDedVal', formatUsdCents(res.qbiDedCents));
+    setText('kpiW2FicaVal', formatUsdCents(res.w2TotalFicaCents));
+    setText('kpiRateVal', formatUsdCents(res.breakEvenHourlyCents) + ' / hr');
+
+    const w2SsSuffix = res.isSsCapped ? ' · ' + d.ssCappedTag : '';
+    const seSsSuffix = res.isSeSsCapped ? ' · ' + d.ssCappedTag : '';
+    setText('rowW2SsVal', formatUsdCents(res.w2SsCents) + w2SsSuffix);
+    setText('rowW2MedVal', res.w2AddlMedCents > 0
+      ? `${formatUsdCents(res.w2MedCents)} + ${formatUsdCents(res.w2AddlMedCents)}`
+      : formatUsdCents(res.w2MedCents));
+    setText('rowW2TotalVal', formatUsdCents(res.w2TotalFicaCents));
+
+    setText('rowSeBaseVal', formatUsdCents(res.seBaseCents));
+    setText('row1099SsVal', formatUsdCents(res.c1099SsCents) + seSsSuffix);
+    setText('row1099MedVal', res.c1099AddlMedCents > 0
+      ? `${formatUsdCents(res.c1099MedCents)} + ${formatUsdCents(res.c1099AddlMedCents)}`
+      : formatUsdCents(res.c1099MedCents));
+    setText('row1099TotalVal', formatUsdCents(res.c1099TotalSeTaxCents));
+
+    setText('rowHalfSeVal', formatUsdCents(res.halfSeDedCents));
+    const qbiNote = res.isBelowQbiThreshold ? d.qbiEligibleTag : d.qbiPhaseOutTag;
+    setText('rowQbiDedVal', `${formatUsdCents(res.qbiDedCents)} · ${qbiNote}`);
+    setText('rowTotalDedVal', formatUsdCents(res.total1099TaxDedCents));
+    setText('rowTargetGrossVal', `${formatUsdCents(res.targetGrossCents)} / ${formatInt(res.billableHours)} hrs`);
+
+    let bannerCls = res.isBelowQbiThreshold ? 'status-ok' : 'status-warn';
+    let bannerMsg = res.isBelowQbiThreshold ? d.stQbiOk : d.stQbiAbove;
+    if (res.isSsCapped) bannerMsg += d.stSsCapSuffix;
+    if (statusEl) {
+      statusEl.className = 'status-banner ' + bannerCls;
+      statusEl.textContent = bannerMsg;
+    }
+  }
+
+  function showToast(text) {
+    const el = document.getElementById('toastStatus');
+    if (!el) return;
+    el.textContent = text;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
+
+  function onFieldInput(id, raw) {
+    const trimmed = String(raw).trim();
+    const candidate = { ...runtime, ...drafts, [id]: trimmed };
+    const check = calc.compute(candidate);
+    if (check.ok) {
+      drafts = {};
+      runtime = candidate;
+      storage.setDirty(true);
+      if (storage.getState().storageOptIn) {
+        storage.writeStateV2(runtime, false);
+      }
     } else {
-      badge.textContent = 'Below threshold';
-      el('scorpHeadline').textContent =
-        'Stay Sole Prop / LLC for now. At this net profit, estimated S-Corp payroll and 1120-S admin costs outweigh the FICA savings.';
+      drafts = { ...drafts, [id]: raw };
     }
-
-    el('scorpNetProfit').textContent = fmt0(calc.netProfit);
-    el('scorpSeTax').textContent = fmt0(calc.scheduleCSelfEmpTax);
-    el('scorpFicaTax').textContent = fmt0(calc.sCorpFica);
-    el('scorpSalaryNote').textContent = '(on ' + fmt0(calc.reasonableSalary) + ' W-2 split)';
-    el('scorpAdminNote').textContent = '(less ' + fmt0(input.scorpCost) + ' admin)';
-    el('scorpSavings').textContent = (calc.netScorpSavings >= 0 ? '+' : '−') +
-      fmt0(Math.abs(calc.netScorpSavings)) + ' / yr';
+    render();
   }
 
-  function update(persist = true) {
-    state = readInputs();
-    if (persist) saveState(state);
-    render(calculateBreakdown(state));
-  }
-
-  function buildShareUrl(input) {
-    const base = location.protocol === 'file:'
-      ? 'https://peterkuo.github.io/us-w2-vs-1099/'
-      : location.origin + location.pathname;
-    return base + buildShareHash(input);
-  }
-
-  function buildSummaryText(calc) {
-    const { input } = calc;
-    const savingsLabel = calc.netScorpSavings > 0
-      ? 'S-Corp est. net savings: +' + fmt0(calc.netScorpSavings) + '/yr'
-      : 'S-Corp: Below threshold';
+  function buildSummaryText() {
+    if (!lastResult || !lastResult.ok) return '';
+    const r = lastResult;
+    const d = getDict();
     return [
-      'US W-2 vs 1099 Break-Even Summary (Estimate only)',
-      'W-2 Salary: ' + fmt0(input.salary) + '/yr (' + fmt2(calc.w2Hourly) + '/hr nominal)',
-      'Break-Even 1099 Rate: ' + fmt2(calc.breakEvenHourly) + '/hr (' + dec2.format(calc.multiplier) + '×)',
-      'Target 1099 Gross: ' + fmt0(calc.targetGross) + '/yr across ' +
-        intFmt.format(Math.round(calc.billableHours)) + ' billable hrs (' +
-        Math.round(input.ptoDays) + ' PTO days, ' + input.adminPct + '% admin)',
-      'Includes: Employer FICA ' + fmt0(calc.employerFica) + ', Health ' + fmt0(calc.healthAnnual) +
-        ', 401(k) Match ' + fmt0(calc.matchAnnual) + (calc.overheadAnnual > 0 ? ', Overhead ' + fmt0(calc.overheadAnnual) : ''),
-      savingsLabel,
-      buildShareUrl(input)
+      d.title,
+      `${d.lblComp}: $${runtime.annualCompUsd} (${runtime.filingStatus === 'mfj' ? d.filingMfj : d.filingSingle})`,
+      `${d.kpiW2Fica}: ${formatUsdCents(r.w2TotalFicaCents)} | ${d.kpiSeTax}: ${formatUsdCents(r.c1099SeTaxCents)} | ${d.rowHalfSe}: ${formatUsdCents(r.halfSeDedCents)} | ${d.kpiQbiDed}: ${formatUsdCents(r.qbiDedCents)}`,
+      `${d.kpiRate}: ${formatUsdCents(r.breakEvenHourlyCents)}/hr (${formatUsdCents(r.targetGrossCents)} / ${formatInt(r.billableHours)} hrs)`
     ].join('\n');
   }
 
-  async function copyText(text) {
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch {}
-    }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    } catch {
-      return false;
-    }
+  function exportCsv() {
+    if (!lastResult || !lastResult.ok) return;
+    const r = lastResult;
+    const d = getDict();
+    const colItem = currentLang === 'zh-TW' ? '項目' : (currentLang === 'es' ? 'Concepto' : 'Metric');
+    const colVal = currentLang === 'zh-TW' ? '數值' : (currentLang === 'es' ? 'Valor' : 'Value');
+    const rows = [
+      [colItem, colVal],
+      ['Rule Set', calc.LAW_META.ruleSetId],
+      [d.lblComp, runtime.annualCompUsd],
+      [d.lblFiling, runtime.filingStatus === 'mfj' ? d.filingMfj : d.filingSingle],
+      [d.rowW2Ss, formatUsdCents(r.w2SsCents)],
+      [d.rowW2Med, formatUsdCents(r.w2MedCents + r.w2AddlMedCents)],
+      [d.rowW2Total, formatUsdCents(r.w2TotalFicaCents)],
+      [d.rowSeBase, formatUsdCents(r.seBaseCents)],
+      [d.row1099Ss, formatUsdCents(r.c1099SsCents)],
+      [d.row1099Med, formatUsdCents(r.c1099MedCents + r.c1099AddlMedCents)],
+      [d.row1099Total, formatUsdCents(r.c1099TotalSeTaxCents)],
+      [d.rowHalfSe, formatUsdCents(r.halfSeDedCents)],
+      [d.rowQbiDed, formatUsdCents(r.qbiDedCents)],
+      [d.rowTotalDed, formatUsdCents(r.total1099TaxDedCents)],
+      [d.rowTargetGross, `${formatUsdCents(r.targetGrossCents)} / ${formatInt(r.billableHours)} hrs`],
+      [d.kpiRate, formatUsdCents(r.breakEvenHourlyCents) + '/hr']
+    ];
+    shell.exportCsvFile('us-w2-vs-1099-2026.csv', rows);
+    showToast(d.csvDone);
   }
 
-  // Version display & feedback link setup
-  const releaseStr = typeof RELEASE === 'string' ? RELEASE : 'v001';
-  el('version').textContent = releaseStr + ' · Beta by TaiOne';
-  const activeVersion = el('activeVersion');
-  if (activeVersion) activeVersion.textContent = releaseStr;
-  const fb = el('feedback');
-  if (fb) {
-    const params = new URLSearchParams({ app: 'us-w2-vs-1099', v: releaseStr, lang: 'en' });
-    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
-  }
+  function boot() {
+    const relEl = document.getElementById('activeVersion');
+    if (relEl && typeof RELEASE === 'string') relEl.textContent = RELEASE;
 
-  // Wire controls
-  for (const id of ['salary', 'healthMonthly', 'matchPct', 'ptoDays', 'adminPct', 'overhead', 'scorpCost']) {
-    el(id).addEventListener('input', () => update(true));
-  }
-  el('taxYear').addEventListener('change', () => update(true));
+    const savedLang = storage.safeGet(STORAGE_KEYS.lang);
+    const initialLang = (savedLang.ok && (savedLang.value === 'en' || savedLang.value === 'es' || savedLang.value === 'zh-TW'))
+      ? savedLang.value
+      : 'en';
 
-  for (const chip of document.querySelectorAll('[data-preset]')) {
-    chip.addEventListener('click', () => {
-      el('salary').value = chip.dataset.preset;
-      update(true);
+    const booted = storage.bootFromStorage();
+    if (booted.restored && booted.runtime) runtime = booted.runtime;
+
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', e => onFieldInput(id, e.target.value));
+        el.addEventListener('change', e => onFieldInput(id, e.target.value));
+      }
     });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (!PRESETS[key]) return;
+        armUndo(runtime, drafts);
+        runtime = { ...createDefaultState(), ...PRESETS[key] };
+        drafts = {};
+        if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+        render();
+      });
+    });
+
+    document.getElementById('resetBtn')?.addEventListener('click', () => {
+      armUndo(runtime, drafts);
+      runtime = createDefaultState();
+      drafts = {};
+      if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+      render();
+    });
+
+    document.getElementById('langSelect')?.addEventListener('change', e => setLang(e.target.value, true));
+
+    document.getElementById('saveToggle')?.addEventListener('change', e => {
+      if (e.target.checked) {
+        if (storage.getState().storageCorruptError) { e.target.checked = false; render(); return; }
+        storage.setPendingClearConfirm(false);
+        storage.writeStateV2(runtime, true);
+      } else {
+        e.target.checked = true;
+        storage.setPendingClearConfirm(true);
+      }
+      render();
+    });
+
+    document.getElementById('clearSavedBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(true);
+      render();
+    });
+    document.getElementById('confirmClearBtn')?.addEventListener('click', () => {
+      storage.clearAllAppStorage();
+      render();
+    });
+    document.getElementById('cancelClearBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(false);
+      render();
+    });
+
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    document.getElementById('closeManualCopyBtn')?.addEventListener('click', () => {
+      if (mBox) mBox.hidden = true;
+      if (mArea) mArea.value = '';
+    });
+
+    document.getElementById('copyBtn')?.addEventListener('click', async () => {
+      const text = buildSummaryText();
+      if (!text) return;
+      const ok = await shell.copyTextWithFallback(text, mBox, mArea);
+      showToast(ok ? getDict().copied : getDict().copyFailed);
+    });
+
+    document.getElementById('csvBtn')?.addEventListener('click', exportCsv);
+
+    document.getElementById('shareBtn')?.addEventListener('click', async () => {
+      const url = shell.getCleanShareUrl('us-w2-vs-1099', location);
+      const ok = await shell.copyTextWithFallback(url, mBox, mArea);
+      showToast(ok ? getDict().shared : getDict().copyFailed);
+    });
+
+    document.getElementById('printBtn')?.addEventListener('click', () => window.print());
+
+    const dialog = document.getElementById('aboutDialog');
+    document.getElementById('aboutBtn')?.addEventListener('click', () => dialog?.showModal?.());
+    document.getElementById('closeAboutBtn')?.addEventListener('click', () => dialog?.close?.());
+
+    window.addEventListener('storage', e => {
+      if (storage.handleCrossTabStorageEvent(e)) render();
+    });
+
+    globalThis.webAppCanReload = () => {
+      const st = storage.getState();
+      return !st.dirtyUnsaved && !st.conflictPending && Object.keys(drafts).length === 0;
+    };
+    setLang(initialLang, false);
   }
 
-  el('copySummary').addEventListener('click', async () => {
-    const calc = calculateBreakdown(state);
-    const copied = await copyText(buildSummaryText(calc));
-    showToast(copied ? 'Summary copied to clipboard' : 'Summary ready (' + fmt2(calc.breakEvenHourly) + '/hr)');
-  });
-
-  el('shareCalc').addEventListener('click', async () => {
-    const calc = calculateBreakdown(state);
-    const url = buildShareUrl(calc.input);
-    const summary = 'Break-even 1099 rate for a ' + fmt0(calc.input.salary) + ' W-2: ' +
-      fmt2(calc.breakEvenHourly) + '/hr (' + fmt0(calc.targetGross) + '/yr).';
-    if (location.protocol !== 'file:' && location.hash !== buildShareHash(calc.input)) {
-      try { history.replaceState(null, '', buildShareHash(calc.input)); } catch {}
-    }
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'W-2 vs 1099 True Rate Calc',
-          text: summary,
-          url
-        });
-        showToast('Calculation shared');
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-    const copied = await copyText(summary + '\n' + url);
-    showToast(copied ? 'Share link & summary copied' : 'Link updated in address bar');
-  });
-
-  el('resetCalc').addEventListener('click', () => {
-    lastSnapshot = { ...state };
-    state = { ...DEFAULTS };
-    syncInputs(state);
-    saveState(state);
-    if (location.protocol !== 'file:' && location.hash) {
-      try { history.replaceState(null, '', location.pathname + location.search); } catch {}
-    }
-    render(calculateBreakdown(state));
-    showToast('Reset to defaults', { withUndo: true, durationMs: 4500 });
-  });
-
-  undoReset.addEventListener('click', () => {
-    if (!lastSnapshot) return;
-    state = { ...lastSnapshot };
-    lastSnapshot = null;
-    syncInputs(state);
-    saveState(state);
-    render(calculateBreakdown(state));
-    showToast('Previous values restored');
-  });
-
-  el('help').addEventListener('click', () => dialog.showModal());
-
-  // Keyboard shortcuts: '?' opens Help when not typing in a field; Esc closes dialog naturally.
-  document.addEventListener('keydown', event => {
-    if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const active = document.activeElement;
-      if (active && active.matches('input, select, textarea')) return;
-      if (!dialog.open) {
-        event.preventDefault();
-        dialog.showModal();
-      }
-    }
-  });
-
-  window.addEventListener('error', () => {
-    showToast('Calculation error — tap Reset if needed', { durationMs: 3200 });
-  });
-
-  window.addEventListener('unhandledrejection', () => {
-    showToast('Action could not complete offline', { durationMs: 2600 });
-  });
-
-  syncInputs(state);
-  render(calculateBreakdown(state));
-}
-
-if (typeof module !== 'undefined') {
-  module.exports = { TAX_YEARS, DEFAULTS, sanitizeInput, calculateBreakdown, parseHashState, buildShareHash };
-}
-
-;(() => {
-  const b = typeof document !== 'undefined' && document.getElementById('helpShareApp');
-  if (!b || b.dataset.boundShareApp) return;
-  b.dataset.boundShareApp = '1';
-  b.addEventListener('click', async () => {
-    const u = (location.protocol === 'http:' || location.protocol === 'https:') ? (location.origin + location.pathname) : location.href;
-    const title = document.title || '';
-    try {
-      if (navigator.share) { await navigator.share({ title, url: u }); return; }
-    } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(u); } catch { window.prompt('URL', u); }
-  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();

@@ -1,123 +1,124 @@
-// Browser worker checks must never change the user's installed app release.
-const prefix = 'webapp:' + self.registration.scope + ':';
-const installed = prefix + 'manual';
-const files = [
-  './', './index.html', './style.css', './app.js', './manifest.webmanifest',
-  './version.js', './locales.js', './site.js', './download.js', './versions.js', './offline.html', './LICENSE',
-  './icons/app-180.png', './icons/app-192.png', './icons/app-512.png'
+importScripts('./version.js');
+
+const CACHE_PREFIX = 'us-w2-vs-1099-';
+const CACHE = `${CACHE_PREFIX}${RELEASE}`;
+const ASSETS = [
+  './',
+  './index.html',
+  './style.css',
+  './version.js',
+  './locales.js',
+  './calc-kit.js',
+  './calc-shell.js',
+  './calc-descriptor.js',
+  './calc.js',
+  './app.js',
+  './site.js',
+  './download.js',
+  './versions.js',
+  './manifest.webmanifest',
+  './offline.html',
+  './LICENSE',
+  './icons/app-180.png',
+  './icons/app-192.png',
+  './icons/app-512.png'
 ];
 
-async function versionOf(response) {
-  if (!response?.ok) throw Error('Missing version');
-  const match = /^const RELEASE = 'v(\d+)';$/.exec((await response.text()).trim());
-  if (!match) throw Error('Invalid version');
-  return Number(match[1]);
-}
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
+});
 
-// Cache.addAll replaces the batch atomically. A failed download leaves the old files intact.
-function installFiles(cache) {
-  return cache.addAll(files.map(url => new Request(url, {cache:'reload'})));
-}
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k.startsWith(CACHE_PREFIX) && k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
 
-
-// Retain the previous manual cache on migration. An update of this worker alone
-// never updates an installed app, even in a browser that shares site storage.
-const browser = prefix + 'browser';
-self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
-
-const pending = new Map();
-function refresh(name, check) {
-  if (pending.has(name)) return pending.get(name);
-  const task = (async () => {
-    const cache = await caches.open(name);
-    const saved = await cache.match('./version.js');
-    if (saved) {
-      const current = await versionOf(saved);
-      if (!check) return current;
-      const latest = await versionOf(await fetch('./version.js', {cache:'no-store'}));
-      // Local edits keep the same preview number until publication.
-      const preview = /^http:\/\/(127\.0\.0\.1|localhost):/.test(self.registration.scope);
-      if (latest < current || (!preview && latest === current)) return current;
+async function isCacheComplete(cacheName) {
+  try {
+    const cache = await caches.open(cacheName);
+    for (const asset of ASSETS) {
+      const hit = await cache.match(asset);
+      if (!hit) return false;
     }
-    // Cache.addAll commits a complete batch or leaves the old cache untouched.
-    await installFiles(cache);
-    return versionOf(await cache.match('./version.js'));
-  })();
-  pending.set(name,task);
-  return task.finally(() => pending.delete(name));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function primeCache(cacheName = CACHE) {
+  try {
+    const cache = await caches.open(cacheName);
+    await cache.addAll(ASSETS);
+    return await isCacheComplete(cacheName);
+  } catch {
+    return false;
+  }
+}
+
+async function checkAndUpdate() {
+  try {
+    const res = await fetch('./version.js', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const text = await res.text();
+    const match = text.match(/RELEASE\s*=\s*'(v\d+)'/);
+    if (!match) return null;
+    const remoteRelease = match[1];
+    const remoteVer = Number(remoteRelease.slice(1));
+    const currentVer = Number(RELEASE.slice(1));
+    if (remoteVer > currentVer) {
+      const nextCache = `${CACHE_PREFIX}${remoteRelease}`;
+      const alreadyComplete = await isCacheComplete(nextCache);
+      if (!alreadyComplete) {
+        const primed = await primeCache(nextCache);
+        if (!primed) return null;
+      }
+    }
+    return remoteVer;
+  } catch {
+    return null;
+  }
 }
 
 self.addEventListener('message', event => {
-  const port = event.ports[0];
-  if (event.data === 'check-and-update' && port) {
-    event.waitUntil(refresh(installed,true).then(n=>port.postMessage(n),()=>port.postMessage(null)));
-  } else if (event.data === 'prime-browser' || event.data === 'prime-installed') {
-    const name = event.data === 'prime-browser' ? browser : installed;
-    event.waitUntil(refresh(name,false).catch(()=>{}));
+  const port = event.ports && event.ports[0];
+  if (event.data === 'SKIP_WAITING' || (event.data && event.data.type === 'SKIP_WAITING')) {
+    self.skipWaiting();
+    return;
+  }
+  if (event.data === 'get-release') {
+    if (port) port.postMessage(RELEASE);
+    return;
+  }
+  if (event.data === 'prime-installed' || event.data === 'prime-browser') {
+    event.waitUntil(isCacheComplete(CACHE).then(ok => { if (port) port.postMessage(ok); }));
+    return;
+  }
+  if (event.data === 'check-and-update') {
+    event.waitUntil(checkAndUpdate().then(ver => { if (port) port.postMessage(ver); }));
   }
 });
 
-const htmlHeaders = {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'};
-// Navigation requests don't report display-mode. Ask the window before choosing
-// a cache, including on first use of this worker over a legacy cached app.
-function launch() {
-  return new Response('<!doctype html><meta charset="utf-8"><script>' +
-    'const url=new URL(location.href);' +
-    'const app=navigator.standalone||matchMedia("(display-mode: standalone), (display-mode: minimal-ui)").matches;' +
-    'url.searchParams.set("__launch",app?"installed":"browser");location.replace(url.href);' +
-    '</script>',{headers:htmlHeaders});
-}
-
-async function openPage(name) {
-  let timer;
-  try {
-    await Promise.race([refresh(name,name===browser), new Promise(resolve => {
-      timer = setTimeout(resolve,3500);
-    })]);
-  } catch { /* Offline or incomplete download. Keep the last complete copy. */ }
-  finally { clearTimeout(timer); }
-  let key = name;
-  let page = await caches.match('./index.html',{cacheName:key});
-  if (!page) {
-    // A device can be offline during its first launch in the other mode.
-    key = name===browser ? installed : browser;
-    page = await caches.match('./index.html',{cacheName:key});
-  }
-  if (!page) return fetch('./index.html',{cache:'no-store'});
-
-  // Mark subresources explicitly. A worker can be restarted mid-load and two
-  // different releases may be open in neighboring windows.
-  const tag = key===browser ? 'browser' : 'installed';
-  const clean = '<script>{const launchURL=new URL(location.href);launchURL.searchParams.delete("__launch");' +
-    'history.replaceState(history.state,"",launchURL.href);}</script>';
-  const html = (await page.text()).replace('<head>','<head>'+clean)
-    .replace(/(src|href)="(\.\/[^"?]+)"/g,'$1="$2?__assets='+tag+'"');
-  return new Response(html,{headers:htmlHeaders});
-}
-
 self.addEventListener('fetch', event => {
-  const {request} = event;
-  if (request.method!=='GET' || !request.url.startsWith(self.registration.scope)) return;
-  const url = new URL(request.url);
-  const file = './'+url.pathname.slice(new URL(self.registration.scope).pathname.length);
-  if (request.mode==='navigate' && (file==='./' || file==='./index.html')) {
-    const mode = url.searchParams.get('__launch');
-    event.respondWith(mode==='installed' ? openPage(installed) :
-      mode==='browser' ? openPage(browser) : launch());
-    return;
-  }
-  if (!files.includes(file)) return;
-  event.respondWith((async () => {
-    const name = url.searchParams.get('__assets')==='installed' ? installed : browser;
-    const hit = await caches.match(file,{cacheName:name}) ||
-      await caches.match(file,{cacheName:name===browser ? installed : browser});
-    if (!hit) return fetch(request);
-    if (!['script','style'].includes(request.destination)) return hit;
-    const headers = new Headers(hit.headers);
-    headers.set('Cache-Control','no-store');
-    headers.delete('Content-Encoding');
-    headers.delete('Content-Length');
-    return new Response(hit.body,{headers});
-  })());
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  event.respondWith(
+    caches.open(CACHE).then(async cache => {
+      const hit = await cache.match(event.request);
+      if (hit) return hit;
+      if (event.request.mode === 'navigate') {
+        const scopeBase = (self.registration && self.registration.scope) || (self.location.origin + '/us-w2-vs-1099/');
+        const scopePath = new URL(scopeBase).pathname.replace(/\/?$/, '/');
+        if (url.pathname === scopePath || url.pathname === scopePath + 'index.html') {
+          const navFallback = await cache.match('./index.html');
+          if (navFallback) return navFallback;
+        }
+      }
+      return fetch(event.request);
+    })
+  );
 });

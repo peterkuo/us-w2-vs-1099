@@ -1,0 +1,275 @@
+{
+  "amount": {
+    "digits": 2,
+    "decimal": ".",
+    "group": ",",
+    "allowGrouping": false,
+    "allowSpaceGrouping": false,
+    "signed": false,
+    "empty": null,
+    "zero": 0,
+    "grouped": [
+      "100,000.00",
+      null
+    ],
+    "min": "0",
+    "max": "1000000000",
+    "extra": [
+      [
+        "100000",
+        10000000
+      ],
+      [
+        "100000.00",
+        10000000
+      ],
+      [
+        "184500.00",
+        18450000
+      ],
+      [
+        "123456.78",
+        12345678
+      ],
+      [
+        "-1.00",
+        null
+      ],
+      [
+        "100000.123",
+        null
+      ]
+    ],
+    "basis": "US-W2-1099-COMP: Strict non-negative USD annual compensation parser (0.00..10000000.00, 2 decimal places / cents, ungrouped, unsigned)"
+  },
+  "fields": {
+    "annualCompField": {
+      "field": "annualCompUsd",
+      "outputId": "c1099SeTaxCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "100000.00",
+        1412955
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "10000000.01",
+          null
+        ],
+        [
+          "100,000.00",
+          null
+        ],
+        [
+          "100000.123",
+          null
+        ]
+      ],
+      "basis": "Annual W-2 wage / 1099 net profit in USD (0.00..10000000.00, ungrouped, <=2dp)"
+    },
+    "filingStatusField": {
+      "field": "filingStatus",
+      "outputId": "qbiThresholdCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "mfj",
+        40350000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "hoh",
+          null
+        ],
+        [
+          "mfs",
+          null
+        ]
+      ],
+      "basis": "Filing status enum (single / mfj)"
+    },
+    "healthMonthlyField": {
+      "field": "healthMonthlyUsd",
+      "outputId": "healthAnnualCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "650.00",
+        780000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "20000.01",
+          null
+        ],
+        [
+          "1,000.00",
+          null
+        ],
+        [
+          "650.123",
+          null
+        ]
+      ],
+      "basis": "Monthly self-paid health insurance in USD (0.00..20000.00, ungrouped, <=2dp)"
+    },
+    "matchPctField": {
+      "field": "matchPct",
+      "outputId": "matchAnnualCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "4.00",
+        400000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-0.01",
+          null
+        ],
+        [
+          "100.01",
+          null
+        ],
+        [
+          "4.123",
+          null
+        ]
+      ],
+      "basis": "Employer 401(k) match percentage (0.00..100.00, <=2dp)"
+    },
+    "ptoDaysField": {
+      "field": "ptoDays",
+      "outputId": "billableHours",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "25",
+        1598
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "251",
+          null
+        ],
+        [
+          "25.5",
+          null
+        ]
+      ],
+      "basis": "Annual PTO & holidays integer days (0..250)"
+    },
+    "adminPctField": {
+      "field": "adminPct",
+      "outputId": "billableHours",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "15.00",
+        1598
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-0.01",
+          null
+        ],
+        [
+          "90.01",
+          null
+        ],
+        [
+          "15.123",
+          null
+        ]
+      ],
+      "basis": "Non-billable admin percentage (0.00..90.00, <=2dp)"
+    }
+  },
+  "boundaries": {
+    "ssWageBaseCliff": {
+      "field": "annualCompUsd",
+      "outputId": "isSsCapped",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "184499.99",
+        false
+      ],
+      "at": [
+        "184500.00",
+        false
+      ],
+      "after": [
+        "184500.01",
+        true
+      ],
+      "basis": "2026 IRS/SSA Social Security OASDI wage base cap at $184,500.00"
+    },
+    "singleQbiCliff": {
+      "field": "annualCompUsd",
+      "outputId": "isBelowQbiThreshold",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "201749.99",
+        true
+      ],
+      "at": [
+        "201750.00",
+        true
+      ],
+      "after": [
+        "201750.01",
+        false
+      ],
+      "basis": "2026 IRC Sec. 199A QBI threshold for Single filers at $201,750.00"
+    },
+    "singleAddlMedCliff": {
+      "field": "annualCompUsd",
+      "outputId": "w2AddlMedCents",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "199999.00",
+        0
+      ],
+      "at": [
+        "200000.00",
+        0
+      ],
+      "after": [
+        "200100.00",
+        90
+      ],
+      "basis": "IRS 0.9% Additional Medicare Tax threshold for Single filers at $200,000.00"
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "slug": "us-w2-vs-1099",
+  "region": "US",
+  "modelFamily": "M04",
+  "defaultLang": "en",
+  "themeColor": "#1d4ed8",
+  "bgColor": "#f7f7f4",
+  "displayNameEn": "W-2 vs 1099 Rate Calc (US)",
+  "displayNameZh": "美國 W-2 轉 1099 時薪試算",
+  "shortName": "W-2 vs 1099 Calc",
+  "descriptionEn": "Compare 2026 US W-2 FICA vs 1099-NEC Schedule SE tax ($184,500 SS cap, 92.35% base), 50% SE deduction, IRC Sec. 199A 20% QBI ($201,750 Single / $403,500 MFJ), 0.9% Additional Medicare, and break-even 1099 hourly rate offline.",
+  "langs": ["en", "es", "zh-TW"],
+  "presets": {
+    "comp100k": {
+      "annualCompUsd": "100000.00",
+      "filingStatus": "single",
+      "healthMonthlyUsd": "650.00",
+      "matchPct": "4.00",
+      "ptoDays": "25",
+      "adminPct": "15.00"
+    },
+    "comp200k": {
+      "annualCompUsd": "200000.00",
+      "filingStatus": "single",
+      "healthMonthlyUsd": "650.00",
+      "matchPct": "4.00",
+      "ptoDays": "25",
+      "adminPct": "15.00"
+    },
+    "comp250kMfj": {
+      "annualCompUsd": "250000.00",
+      "filingStatus": "mfj",
+      "healthMonthlyUsd": "900.00",
+      "matchPct": "5.00",
+      "ptoDays": "20",
+      "adminPct": "15.00"
+    },
+    "comp60k": {
+      "annualCompUsd": "60000.00",
+      "filingStatus": "single",
+      "healthMonthlyUsd": "450.00",
+      "matchPct": "3.00",
+      "ptoDays": "20",
+      "adminPct": "10.00"
+    }
+  },
+  "directoryNames": {
+    "en": "W-2 vs 1099 Rate Calc (US)",
+    "zh-TW": "美國 W-2 轉 1099 時薪試算",
+    "zh-CN": "美国 W-2 转 1099 时薪计算",
+    "ja": "米国 W-2・1099 時給換算",
+    "ko": "미국 W-2 vs 1099 시급 계산기",
+    "es": "Calculadora W-2 vs 1099 (EE. UU.)",
+    "pt": "Calculadora W-2 vs 1099 (EUA)",
+    "fr": "Calculateur W-2 vs 1099 (É.-U.)",
+    "de": "W-2 vs 1099 Rechner (USA)",
+    "it": "Calcolo Tariffa W-2 vs 1099 (USA)",
+    "ru": "Калькулятор W-2 и 1099 (США)",
+    "tr": "W-2 ve 1099 Ücret Hesabı (ABD)",
+    "ar": "حاسبة W-2 مقابل 1099 (أمريكا)",
+    "hi": "W-2 बनाम 1099 दर कैलकुलेटर (US)",
+    "bn": "W-2 বনাম 1099 রেট ক্যালকুলেটর (US)",
+    "id": "Kalkulator Tarif W-2 vs 1099 (AS)",
+    "vi": "Tính giá W-2 và 1099 (Mỹ)",
+    "th": "คำนวณเรต W-2 กับ 1099 (สหรัฐฯ)"
+  },
+  "lawScopeZh": "美國 IRS 2026 W-2 FICA（6.2% OASDI 上限 $184,500 + 1.45% Medicare + 0.9% 附加醫療稅）與 1099-NEC 自僱稅（92.35% 稅基、50% 自僱稅扣除、IRC Sec. 199A 20% QBI 扣除與 $201,750/$403,500 門檻）及 1099 損益兩平時薪之桌機雙欄、手機觸控與 A4 列印",
+  "taskSummaryZh": "美國 2026 W-2 FICA 與 1099-NEC 自僱稅、50% SE 扣除、20% QBI 扣除與損益兩平時薪即時試算、情境預設、CSV 匯出與 A4 列印",
+  "phoneMinimumZh": "觸控目標 ≥ 44px，首屏即見 3 項核心 KPI 指標（1099 自僱稅、20% QBI 扣除、損益兩平時薪）與完整明細",
+  "phoneReasonZh": "行動裝置快速比對美國 2026 W-2 FICA 與 1099 SE 稅、50% 扣除與 20% QBI",
+  "desktopReasonZh": "桌面瀏覽器核對 2026 IRS 法定參數明細、$184,500 社保上限與 A4 列印存檔"
+}

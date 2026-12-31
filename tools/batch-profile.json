@@ -1,0 +1,74 @@
+{
+  "version": "1.2.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "US-W2-1099-COMP: Strict non-negative USD annual compensation parser (0.00..10000000.00, 2 decimal places / cents, ungrouped, unsigned)",
+      "regional": true
+    },
+    "annualCompField": {
+      "kind": "field",
+      "basis": "Annual W-2 wage / 1099 net profit in USD (0.00..10000000.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "filingStatusField": {
+      "kind": "field",
+      "basis": "Filing status enum (single / mfj)",
+      "regional": true
+    },
+    "healthMonthlyField": {
+      "kind": "field",
+      "basis": "Monthly self-paid health insurance in USD (0.00..20000.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "matchPctField": {
+      "kind": "field",
+      "basis": "Employer 401(k) match percentage (0.00..100.00, <=2dp)",
+      "regional": true
+    },
+    "ptoDaysField": {
+      "kind": "field",
+      "basis": "Annual PTO & holidays integer days (0..250)",
+      "regional": true
+    },
+    "adminPctField": {
+      "kind": "field",
+      "basis": "Non-billable admin percentage (0.00..90.00, <=2dp)",
+      "regional": true
+    },
+    "ssWageBaseCliff": {
+      "kind": "boundary",
+      "basis": "2026 IRS/SSA Social Security OASDI wage base cap at $184,500.00",
+      "regional": true
+    },
+    "singleQbiCliff": {
+      "kind": "boundary",
+      "basis": "2026 IRC Sec. 199A QBI threshold for Single filers at $201,750.00",
+      "regional": true
+    },
+    "singleAddlMedCliff": {
+      "kind": "boundary",
+      "basis": "IRS 0.9% Additional Medicare Tax threshold for Single filers at $200,000.00",
+      "regional": true
+    }
+  }
+}

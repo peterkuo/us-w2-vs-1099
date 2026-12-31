@@ -4,7 +4,7 @@ import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {buildOffline} from './offline.mjs';
 
-const git = (...args) => execFileSync('git', args, {encoding:'utf8', stdio:'pipe'}).trim();
+const git = (...args) => execFileSync('git', args, {encoding:'utf8', stdio:'pipe', windowsHide:true}).trim();
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 const source = 'version.js';
 
@@ -39,6 +39,14 @@ export function preparePreview() {
       throw Error('Check origin/main and the local preview version. Refusing to overwrite '+current);
     }
     writeFileSync(source, content.replace("const RELEASE = '"+current+"';", "const RELEASE = '"+candidate+"';"));
+  }
+  if (existsSync('index.html')) {
+    const html = read('index.html');
+    const synced = html.replace(
+      /(https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"'<>]*?(?:\?|&amp;|&)v=)v\d{3,}/g,
+      '$1' + candidate
+    );
+    if (synced !== html) writeFileSync('index.html', synced);
   }
   buildOffline();
   return candidate;

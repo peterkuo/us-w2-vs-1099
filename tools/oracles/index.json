@@ -1,0 +1,1351 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "us-w2-vs-1099",
+  "r230Probes": {
+    "amount": {
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": false,
+      "allowSpaceGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "grouped": [
+        "100,000.00",
+        null
+      ],
+      "min": "0",
+      "max": "1000000000",
+      "extra": [
+        [
+          "100000",
+          10000000
+        ],
+        [
+          "100000.00",
+          10000000
+        ],
+        [
+          "184500.00",
+          18450000
+        ],
+        [
+          "123456.78",
+          12345678
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "100000.123",
+          null
+        ]
+      ],
+      "basis": "US-W2-1099-COMP: Strict non-negative USD annual compensation parser (0.00..10000000.00, 2 decimal places / cents, ungrouped, unsigned)"
+    },
+    "fields": {
+      "annualCompField": {
+        "field": "annualCompUsd",
+        "outputId": "c1099SeTaxCents",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "100000.00",
+          1412955
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1.00",
+            null
+          ],
+          [
+            "10000000.01",
+            null
+          ],
+          [
+            "100,000.00",
+            null
+          ],
+          [
+            "100000.123",
+            null
+          ]
+        ],
+        "basis": "Annual W-2 wage / 1099 net profit in USD (0.00..10000000.00, ungrouped, <=2dp)"
+      },
+      "filingStatusField": {
+        "field": "filingStatus",
+        "outputId": "qbiThresholdCents",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "mfj",
+          40350000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "hoh",
+            null
+          ],
+          [
+            "mfs",
+            null
+          ]
+        ],
+        "basis": "Filing status enum (single / mfj)"
+      },
+      "healthMonthlyField": {
+        "field": "healthMonthlyUsd",
+        "outputId": "healthAnnualCents",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "650.00",
+          780000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1.00",
+            null
+          ],
+          [
+            "20000.01",
+            null
+          ],
+          [
+            "1,000.00",
+            null
+          ],
+          [
+            "650.123",
+            null
+          ]
+        ],
+        "basis": "Monthly self-paid health insurance in USD (0.00..20000.00, ungrouped, <=2dp)"
+      },
+      "matchPctField": {
+        "field": "matchPct",
+        "outputId": "matchAnnualCents",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "4.00",
+          400000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-0.01",
+            null
+          ],
+          [
+            "100.01",
+            null
+          ],
+          [
+            "4.123",
+            null
+          ]
+        ],
+        "basis": "Employer 401(k) match percentage (0.00..100.00, <=2dp)"
+      },
+      "ptoDaysField": {
+        "field": "ptoDays",
+        "outputId": "billableHours",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "25",
+          1598
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "251",
+            null
+          ],
+          [
+            "25.5",
+            null
+          ]
+        ],
+        "basis": "Annual PTO & holidays integer days (0..250)"
+      },
+      "adminPctField": {
+        "field": "adminPct",
+        "outputId": "billableHours",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "15.00",
+          1598
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-0.01",
+            null
+          ],
+          [
+            "90.01",
+            null
+          ],
+          [
+            "15.123",
+            null
+          ]
+        ],
+        "basis": "Non-billable admin percentage (0.00..90.00, <=2dp)"
+      }
+    },
+    "boundaries": {
+      "ssWageBaseCliff": {
+        "field": "annualCompUsd",
+        "outputId": "isSsCapped",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "184499.99",
+          false
+        ],
+        "at": [
+          "184500.00",
+          false
+        ],
+        "after": [
+          "184500.01",
+          true
+        ],
+        "basis": "2026 IRS/SSA Social Security OASDI wage base cap at $184,500.00"
+      },
+      "singleQbiCliff": {
+        "field": "annualCompUsd",
+        "outputId": "isBelowQbiThreshold",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "201749.99",
+          true
+        ],
+        "at": [
+          "201750.00",
+          true
+        ],
+        "after": [
+          "201750.01",
+          false
+        ],
+        "basis": "2026 IRC Sec. 199A QBI threshold for Single filers at $201,750.00"
+      },
+      "singleAddlMedCliff": {
+        "field": "annualCompUsd",
+        "outputId": "w2AddlMedCents",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "199999.00",
+          0
+        ],
+        "at": [
+          "200000.00",
+          0
+        ],
+        "after": [
+          "200100.00",
+          90
+        ],
+        "basis": "IRS 0.9% Additional Medicare Tax threshold for Single filers at $200,000.00"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "O01",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "100000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 620000,
+        "w2MedCents": 145000,
+        "w2BaseFicaCents": 765000,
+        "w2AddlMedCents": 0,
+        "w2TotalFicaCents": 765000,
+        "w2QbiCents": 0,
+        "seBaseCents": 9235000,
+        "c1099SsCents": 1145140,
+        "c1099MedCents": 267815,
+        "c1099SeTaxCents": 1412955,
+        "c1099AddlMedCents": 0,
+        "c1099TotalSeTaxCents": 1412955,
+        "halfSeDedCents": 706478,
+        "qbiEligibleCents": 9293522,
+        "isBelowQbiThreshold": true,
+        "qbiDedCents": 1858704,
+        "total1099TaxDedCents": 2565182,
+        "extraSeTaxCents": 647955,
+        "healthAnnualCents": 780000,
+        "matchAnnualCents": 400000,
+        "targetGrossCents": 11945000,
+        "billableHours": 1598,
+        "breakEvenHourlyCents": 7475
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "LAW-SPEC Cases 1, 3 & 4: $100,000 Single W-2 FICA, 1099 SE tax, 50% SE ded & 20% QBI — W-2 FICA $7,650; SE base $92,350 -> SE tax $14,129.55; 50% ded $7,064.78; QBI 20% on $92,935.22 = $18,587.04"
+      ]
+    },
+    {
+      "id": "O02",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "200000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 1143900,
+        "w2MedCents": 290000,
+        "w2BaseFicaCents": 1433900,
+        "w2AddlMedCents": 0,
+        "w2TotalFicaCents": 1433900,
+        "seBaseCents": 18470000,
+        "isSsCapped": true,
+        "isSeSsCapped": true,
+        "c1099SsCents": 2287800,
+        "c1099MedCents": 535630,
+        "c1099SeTaxCents": 2823430,
+        "c1099AddlMedCents": 0,
+        "halfSeDedCents": 1411715,
+        "qbiEligibleCents": 18588285,
+        "isBelowQbiThreshold": true,
+        "qbiDedCents": 3717657
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "LAW-SPEC Cases 2 & 5: $200,000 Single SS cap ($184,500) on W-2 and 1099 SE — W-2 SS capped $11,439 + Med $2,900 = $14,339; 1099 SE base $184,700 -> SS capped $22,878 + Med $5,356.30 = $28,234.30; 50% ded $14,117.15; QBI $37,176.57"
+      ]
+    },
+    {
+      "id": "O03",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "0.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2BaseFicaCents": 0,
+        "w2TotalFicaCents": 0,
+        "seBaseCents": 0,
+        "c1099SeTaxCents": 0,
+        "halfSeDedCents": 0,
+        "qbiDedCents": 0,
+        "extraSeTaxCents": 0
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Zero compensation ($0.00) edge case — All payroll taxes and deductions are $0.00 at $0 income"
+      ]
+    },
+    {
+      "id": "O04",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "184500.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "isSsCapped": false,
+        "isSeSsCapped": false,
+        "w2SsCents": 1143900,
+        "w2MedCents": 267525,
+        "w2BaseFicaCents": 1411425,
+        "seBaseCents": 17038575,
+        "c1099SsCents": 2112783,
+        "c1099MedCents": 494119,
+        "c1099SeTaxCents": 2606902,
+        "halfSeDedCents": 1303451
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Exact 2026 Social Security wage base ($184,500.00) Single — At $184,500 exact, W-2 SS hits max $11,439; 1099 SE base is $170,385.75 (below $184,500 cap)"
+      ]
+    },
+    {
+      "id": "O05",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "184500.01",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "isSsCapped": true,
+        "w2SsCents": 1143900,
+        "w2MedCents": 267525,
+        "w2BaseFicaCents": 1411425
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "1 cent above W-2 SS wage base ($184,500.01) Single — W-2 SS remains capped at $11,439.00; isSsCapped flips true"
+      ]
+    },
+    {
+      "id": "O06",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "184499.99",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "isSsCapped": false,
+        "w2SsCents": 1143900
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "1 cent below W-2 SS wage base ($184,499.99) Single — 18449999*62/1000=1143899.938 rounds HALF_UP to $11,439.00; isSsCapped=false"
+      ]
+    },
+    {
+      "id": "O07",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "199783.43",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "seBaseCents": 18450000,
+        "isSeSsCapped": false,
+        "c1099SsCents": 2287800
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "1099 SE SS cap exact crossover ($199,783.43 -> SE base $184,500.00) — 19978343*9235/10000=18449999.7605->18450000; SE SS reaches max $22,878.00"
+      ]
+    },
+    {
+      "id": "O08",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "199783.44",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "seBaseCents": 18450001,
+        "isSeSsCapped": true,
+        "c1099SsCents": 2287800
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "1099 SE SS cap +1 cent crossover ($199,783.44 -> SE base $184,500.01) — 19978344*9235/10000=18450000.684->18450001; isSeSsCapped flips true"
+      ]
+    },
+    {
+      "id": "O09",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "200100.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2AddlMedCents": 90,
+        "c1099AddlMedCents": 0
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "W-2 Additional Medicare Single +$100 above $200,000 ($200,100.00) — 0.9% on $100 excess = $0.90; 1099 SE base $184,792.35 < $200,000 so $0"
+      ]
+    },
+    {
+      "id": "O10",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "210000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 1143900,
+        "w2MedCents": 304500,
+        "w2BaseFicaCents": 1448400,
+        "w2AddlMedCents": 9000,
+        "w2TotalFicaCents": 1457400,
+        "seBaseCents": 19393500,
+        "c1099AddlMedCents": 0,
+        "isBelowQbiThreshold": false,
+        "qbiDedCents": 0
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$210,000 Single: W-2 Addl Med active, above Single QBI threshold — W-2 Addl Med 0.9% on $10k = $90; $210k > $201,750 Single QBI threshold -> $0 conservative QBI"
+      ]
+    },
+    {
+      "id": "O11",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "201750.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "isBelowQbiThreshold": true,
+        "qbiThresholdCents": 20175000,
+        "seBaseCents": 18631613,
+        "c1099SsCents": 2287800,
+        "c1099MedCents": 540317,
+        "c1099SeTaxCents": 2828117,
+        "halfSeDedCents": 1414059,
+        "qbiEligibleCents": 18760941,
+        "qbiDedCents": 3752188
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Exact 2026 Single QBI threshold ($201,750.00) — At $201,750 exact, full 20% QBI applies on $187,609.41 = $37,521.88"
+      ]
+    },
+    {
+      "id": "O12",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "201750.01",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "isBelowQbiThreshold": false,
+        "qbiDedCents": 0
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "1 cent above 2026 Single QBI threshold ($201,750.01) — $201,750.01 exceeds Single threshold -> isBelowQbiThreshold=false, qbiDedCents=0"
+      ]
+    },
+    {
+      "id": "O13",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "403500.00",
+        "filingStatus": "mfj",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "isBelowQbiThreshold": true,
+        "qbiThresholdCents": 40350000,
+        "w2SsCents": 1143900,
+        "w2MedCents": 585075,
+        "w2BaseFicaCents": 1728975,
+        "w2AddlMedCents": 138150,
+        "w2TotalFicaCents": 1867125,
+        "seBaseCents": 37263225,
+        "c1099SsCents": 2287800,
+        "c1099MedCents": 1080634,
+        "c1099SeTaxCents": 3368434,
+        "c1099AddlMedCents": 110369,
+        "c1099TotalSeTaxCents": 3478803,
+        "halfSeDedCents": 1684217,
+        "qbiEligibleCents": 38665783,
+        "qbiDedCents": 7733157
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Exact 2026 MFJ QBI threshold ($403,500.00) — MFJ exact $403,500 keeps full 20% QBI ($77,331.57); Addl Med 0.9% above $250k"
+      ]
+    },
+    {
+      "id": "O14",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "403500.01",
+        "filingStatus": "mfj",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "isBelowQbiThreshold": false,
+        "qbiDedCents": 0
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "1 cent above 2026 MFJ QBI threshold ($403,500.01) — $403,500.01 exceeds MFJ threshold -> isBelowQbiThreshold=false, qbiDedCents=0"
+      ]
+    },
+    {
+      "id": "O15",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "250000.00",
+        "filingStatus": "mfj",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 1143900,
+        "w2MedCents": 362500,
+        "w2BaseFicaCents": 1506400,
+        "w2AddlMedCents": 0,
+        "w2TotalFicaCents": 1506400,
+        "seBaseCents": 23087500,
+        "c1099SsCents": 2287800,
+        "c1099MedCents": 669538,
+        "c1099SeTaxCents": 2957338,
+        "c1099AddlMedCents": 0,
+        "halfSeDedCents": 1478669,
+        "qbiEligibleCents": 23521331,
+        "isBelowQbiThreshold": true,
+        "qbiDedCents": 4704266
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Exact MFJ Additional Medicare boundary ($250,000.00 MFJ) — MFJ $250k exact: $0 Addl Med; full 20% QBI ($47,042.66)"
+      ]
+    },
+    {
+      "id": "O16",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "260000.00",
+        "filingStatus": "mfj",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2AddlMedCents": 9000,
+        "seBaseCents": 24011000,
+        "c1099AddlMedCents": 0,
+        "isBelowQbiThreshold": true
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "MFJ $260,000: W-2 Addl Med active ($90), 1099 SE base still below $250k — W-2 excess $10k * 0.9% = $90; SE base $240,110 < $250,000 -> $0"
+      ]
+    },
+    {
+      "id": "O17",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "250000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2AddlMedCents": 45000,
+        "seBaseCents": 23087500,
+        "c1099AddlMedCents": 27788,
+        "isBelowQbiThreshold": false,
+        "qbiDedCents": 0
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Single $250,000: 1099 Addl Med triggered on SE base $230,875 — Single $250k: W-2 Addl Med $450; 1099 Addl Med 0.9% on $30,875 = $277.88"
+      ]
+    },
+    {
+      "id": "O18",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "300000.00",
+        "filingStatus": "mfj",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 1143900,
+        "w2MedCents": 435000,
+        "w2AddlMedCents": 45000,
+        "w2TotalFicaCents": 1623900,
+        "seBaseCents": 27705000,
+        "c1099SsCents": 2287800,
+        "c1099MedCents": 803445,
+        "c1099SeTaxCents": 3091245,
+        "c1099AddlMedCents": 24345,
+        "c1099TotalSeTaxCents": 3115590,
+        "halfSeDedCents": 1545623,
+        "qbiEligibleCents": 28454377,
+        "qbiDedCents": 5690875
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "MFJ $300,000: both W-2 and 1099 trigger Addl Med above $250k — MFJ $300k: SE base $277,050 -> Addl Med 0.9% on $27,050 = $243.45; QBI $56,908.75"
+      ]
+    },
+    {
+      "id": "O19",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "50000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 310000,
+        "w2MedCents": 72500,
+        "w2BaseFicaCents": 382500,
+        "seBaseCents": 4617500,
+        "c1099SsCents": 572570,
+        "c1099MedCents": 133908,
+        "c1099SeTaxCents": 706478,
+        "halfSeDedCents": 353239,
+        "qbiEligibleCents": 4646761,
+        "qbiDedCents": 929352
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$50,000 Single entry-level contractor — W-2 FICA $3,825; SE base $46,175 -> SE tax $7,064.78; 50% ded $3,532.39; QBI $9,293.52"
+      ]
+    },
+    {
+      "id": "O20",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "60000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "450.00",
+        "matchPct": "3.00",
+        "ptoDays": "20",
+        "adminPct": "10.00"
+      },
+      "expected": {
+        "w2SsCents": 372000,
+        "w2MedCents": 87000,
+        "w2BaseFicaCents": 459000,
+        "seBaseCents": 5541000,
+        "c1099SsCents": 687084,
+        "c1099MedCents": 160689,
+        "c1099SeTaxCents": 847773,
+        "halfSeDedCents": 423887,
+        "qbiEligibleCents": 5576113,
+        "qbiDedCents": 1115223,
+        "healthAnnualCents": 540000,
+        "matchAnnualCents": 180000,
+        "targetGrossCents": 7179000,
+        "billableHours": 1728,
+        "breakEvenHourlyCents": 4155
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$60,000 Single preset (comp60k) — Preset comp60k: SE tax $8,477.73, QBI $11,152.23, break-even $41.55/hr over 1,728 hrs"
+      ]
+    },
+    {
+      "id": "O21",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "75000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2BaseFicaCents": 573750,
+        "seBaseCents": 6926250,
+        "c1099SsCents": 858855,
+        "c1099MedCents": 200861,
+        "c1099SeTaxCents": 1059716,
+        "halfSeDedCents": 529858,
+        "qbiEligibleCents": 6970142,
+        "qbiDedCents": 1394028
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$75,000 Single mid-career — W-2 FICA $5,737.50; SE tax $10,597.16; 50% ded $5,298.58; QBI $13,940.28"
+      ]
+    },
+    {
+      "id": "O22",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "120000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 744000,
+        "w2MedCents": 174000,
+        "w2BaseFicaCents": 918000,
+        "seBaseCents": 11082000,
+        "c1099SsCents": 1374168,
+        "c1099MedCents": 321378,
+        "c1099SeTaxCents": 1695546,
+        "halfSeDedCents": 847773,
+        "qbiEligibleCents": 11152227,
+        "qbiDedCents": 2230445
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$120,000 Single senior engineer — W-2 FICA $9,180; SE tax $16,955.46; 50% ded $8,477.73; QBI $22,304.45"
+      ]
+    },
+    {
+      "id": "O23",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "150000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 930000,
+        "w2MedCents": 217500,
+        "w2BaseFicaCents": 1147500,
+        "seBaseCents": 13852500,
+        "c1099SsCents": 1717710,
+        "c1099MedCents": 401723,
+        "c1099SeTaxCents": 2119433,
+        "halfSeDedCents": 1059717,
+        "qbiEligibleCents": 13940283,
+        "qbiDedCents": 2788057
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$150,000 Single staff consultant — W-2 FICA $11,475; SE tax $21,194.33; 50% ded $10,597.17; QBI $27,880.57"
+      ]
+    },
+    {
+      "id": "O24",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "180000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 1116000,
+        "w2MedCents": 261000,
+        "w2BaseFicaCents": 1377000,
+        "isSsCapped": false,
+        "seBaseCents": 16623000,
+        "c1099SsCents": 2061252,
+        "c1099MedCents": 482067,
+        "c1099SeTaxCents": 2543319,
+        "halfSeDedCents": 1271660,
+        "qbiEligibleCents": 16728340,
+        "qbiDedCents": 3345668
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$180,000 Single just below $184,500 SS cap — Both W-2 and 1099 below $184,500 SS cap; SE tax $25,433.19; QBI $33,456.68"
+      ]
+    },
+    {
+      "id": "O25",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "500000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 1143900,
+        "w2MedCents": 725000,
+        "w2BaseFicaCents": 1868900,
+        "w2AddlMedCents": 270000,
+        "w2TotalFicaCents": 2138900,
+        "seBaseCents": 46175000,
+        "c1099SsCents": 2287800,
+        "c1099MedCents": 1339075,
+        "c1099SeTaxCents": 3626875,
+        "c1099AddlMedCents": 235575,
+        "c1099TotalSeTaxCents": 3862450,
+        "halfSeDedCents": 1813438,
+        "isBelowQbiThreshold": false,
+        "qbiDedCents": 0
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$500,000 Single executive — Single $500k: SS capped, Addl Med $2,700 W-2 / $2,355.75 1099, QBI $0"
+      ]
+    },
+    {
+      "id": "O26",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "500000.00",
+        "filingStatus": "mfj",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2AddlMedCents": 225000,
+        "w2TotalFicaCents": 2093900,
+        "c1099AddlMedCents": 190575,
+        "c1099TotalSeTaxCents": 3817450,
+        "isBelowQbiThreshold": false,
+        "qbiDedCents": 0
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$500,000 MFJ executive — MFJ $500k: Addl Med above $250k ($2,250 W-2 / $1,905.75 1099); above $403.5k QBI cap"
+      ]
+    },
+    {
+      "id": "O27",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "1000000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 1143900,
+        "w2MedCents": 1450000,
+        "w2BaseFicaCents": 2593900,
+        "w2AddlMedCents": 720000,
+        "w2TotalFicaCents": 3313900,
+        "seBaseCents": 92350000,
+        "c1099SsCents": 2287800,
+        "c1099MedCents": 2678150,
+        "c1099SeTaxCents": 4965950,
+        "c1099AddlMedCents": 651150,
+        "c1099TotalSeTaxCents": 5617100,
+        "halfSeDedCents": 2482975,
+        "qbiDedCents": 0
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "$1,000,000 Single top-tier principal — Single $1M: W-2 total FICA $33,139; 1099 total SE+AddlMed $56,171; 50% SE ded $24,829.75"
+      ]
+    },
+    {
+      "id": "O28",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "100000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "0.00",
+        "matchPct": "0.00",
+        "ptoDays": "0",
+        "adminPct": "0.00"
+      },
+      "expected": {
+        "healthAnnualCents": 0,
+        "matchAnnualCents": 0,
+        "targetGrossCents": 10765000,
+        "billableHours": 2080,
+        "breakEvenHourlyCents": 5175
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Zero benefits, zero PTO, zero admin at $100,000 Single — $107,650 / 2,080 hrs = $51.7548 -> $51.75/hr"
+      ]
+    },
+    {
+      "id": "O29",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "100000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "250",
+        "adminPct": "0.00"
+      },
+      "expected": {
+        "billableHours": 80,
+        "breakEvenHourlyCents": 149313
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Max PTO 250 days, 0% admin at $100,000 Single — 2080 - 2000 = 80 hrs; $119,450 / 80 = $1,493.125 -> HALF_UP $1,493.13/hr"
+      ]
+    },
+    {
+      "id": "O30",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "100000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "90.00"
+      },
+      "expected": {
+        "billableHours": 188,
+        "breakEvenHourlyCents": 63537
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Max admin 90%, 25 PTO days at $100,000 Single — 1880 * 10% = 188 hrs; $119,450 / 188 = $635.3723 -> $635.37/hr"
+      ]
+    },
+    {
+      "id": "O31",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "100000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "2000.00",
+        "matchPct": "10.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "healthAnnualCents": 2400000,
+        "matchAnnualCents": 1000000,
+        "targetGrossCents": 14165000,
+        "billableHours": 1598,
+        "breakEvenHourlyCents": 8864
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "High health ($2,000/mo) + 10% 401(k) match at $100,000 Single — Target gross $141,650 / 1,598 hrs = $88.642 -> $88.64/hr"
+      ]
+    },
+    {
+      "id": "O32",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "10000.00",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2BaseFicaCents": 76500,
+        "seBaseCents": 923500,
+        "c1099SsCents": 114514,
+        "c1099MedCents": 26782,
+        "c1099SeTaxCents": 141296,
+        "halfSeDedCents": 70648,
+        "qbiEligibleCents": 929352,
+        "qbiDedCents": 185870
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Small side-gig $10,000.00 Single — SE Med 923500*29/1000=26781.5 -> HALF_UP 26782; QBI $1,858.70"
+      ]
+    },
+    {
+      "id": "O33",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "123456.78",
+        "filingStatus": "single",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 765432,
+        "w2MedCents": 179012,
+        "w2BaseFicaCents": 944444,
+        "seBaseCents": 11401234,
+        "c1099SsCents": 1413753,
+        "c1099MedCents": 330636,
+        "c1099SeTaxCents": 1744389,
+        "halfSeDedCents": 872195,
+        "qbiEligibleCents": 11473483,
+        "qbiDedCents": 2294697
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "Fractional cents HALF_UP rounding ($123,456.78 Single) — Verifies HALF_UP across non-round cents on W-2 FICA, 92.35% SE base, 50% ded & 20% QBI"
+      ]
+    },
+    {
+      "id": "O34",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "us-irs-w2-1099-2026",
+      "input": {
+        "annualCompUsd": "350000.00",
+        "filingStatus": "mfj",
+        "healthMonthlyUsd": "650.00",
+        "matchPct": "4.00",
+        "ptoDays": "25",
+        "adminPct": "15.00"
+      },
+      "expected": {
+        "w2SsCents": 1143900,
+        "w2MedCents": 507500,
+        "w2BaseFicaCents": 1651400,
+        "w2AddlMedCents": 90000,
+        "w2TotalFicaCents": 1741400,
+        "seBaseCents": 32322500,
+        "c1099SsCents": 2287800,
+        "c1099MedCents": 937353,
+        "c1099SeTaxCents": 3225153,
+        "c1099AddlMedCents": 65903,
+        "c1099TotalSeTaxCents": 3291056,
+        "halfSeDedCents": 1612577,
+        "qbiEligibleCents": 33387423,
+        "isBelowQbiThreshold": true,
+        "qbiDedCents": 6677485
+      },
+      "sourceRefs": [
+        "https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes"
+      ],
+      "derivation": [
+        "MFJ $350,000 below $403.5k QBI cap with Addl Med active — MFJ $350k: Addl Med $900 W-2 / $659.03 1099; 50% SE ded $16,125.77; full 20% QBI $66,774.85"
+      ]
+    }
+  ]
+}

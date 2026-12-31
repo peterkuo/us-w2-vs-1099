@@ -1,22 +1,27 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" data-region="US">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
-  <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="US W-2 salary to 1099 freelance hourly rate converter factoring in 7.65% employer FICA, health insurance, PTO, 401(k) match, non-billable admin hours, and S-Corp thresholds. 100% local and offline.">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="description" content="Compare 2026 US W-2 FICA vs 1099-NEC Schedule SE tax ($184,500 SS cap, 92.35% base), 50% SE deduction, IRC Sec. 199A 20% QBI ($201,750 Single / $403,500 MFJ), 0.9% Additional Medicare, and break-even 1099 hourly rate offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="W-2 vs 1099 True Rate Calc (US)">
-  <meta property="og:description" content="Convert a US W-2 salary into your true break-even 1099 hourly rate with FICA, health, PTO, 401(k), admin hours, and S-Corp hints.">
-  <title>W-2 vs 1099 True Rate Calc</title>
+  <meta property="og:title" content="W-2 vs 1099 Rate Calc (US)">
+  <meta property="og:description" content="Offline 2026 US IRS W-2 FICA vs 1099-NEC SE tax (92.35% base, $184,500 SS cap), 50% SE deduction, 20% Sec. 199A QBI, and break-even hourly rate calculator.">
+  <title>W-2 vs 1099 Rate Calc (2026 US)</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://taione.goatcounter.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icons/app-192.png">
+  <link rel="icon" href="./icons/app-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="./icons/app-180.png">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-shell.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -24,237 +29,196 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
-    <header>
-      <div class="title-wrap">
-        <strong dir="ltr">W-2 vs 1099 Rate Calc</strong>
-        <span class="region-tag" dir="ltr" title="United States tax &amp; benefits model">US</span>
-        <small id="version" dir="ltr">v001 · Beta by TaiOne</small>
+  <a class="skip-link" href="#main" data-text="skipToMain">Skip to calculator</a>
+  <main id="main">
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5"></rect>
+            <path d="M7 8h10M7 12h6M7 16h8M16 11v6M13.5 14.5h5" fill="none"></path>
+          </svg>
+          <strong data-text="appName">W-2 vs 1099 Rate Calc 2026</strong>
+        </div>
+        <span class="sub" data-text="appSub">2026 IRS FICA vs SECA · $184.5k SS Cap · 50% SE Ded. · 20% QBI</span>
       </div>
-      <button id="help" type="button" aria-label="Help &amp; Assumptions" aria-haspopup="dialog">?</button>
+      <div class="top-actions">
+        <label class="sr-only" for="langSelect" data-text="langLabel">Language</label>
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="en" selected>EN</option>
+          <option value="es">Español</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
+        <a id="offline" class="btn-ghost" href="./offline.html" download="us-w2-vs-1099-offline.html" data-text="offlineSave" data-title="offlineTitle">Offline version</a>
+        <button id="aboutBtn" type="button" class="btn-ghost" data-text="about">About</button>
+      </div>
     </header>
 
-    <section class="hero-card" aria-label="Break-even 1099 rate">
-      <div class="hero-top">
-        <div>
-          <div class="eyebrow">Minimum break-even 1099 rate</div>
-          <div class="hero-readout">
-            <output id="hourlyRate" dir="ltr">$88.72</output>
-            <span class="rate-unit" dir="ltr">/ hr</span>
-          </div>
-        </div>
-        <div class="hero-actions">
-          <button id="copySummary" type="button" class="primary">Copy summary</button>
-          <button id="shareCalc" type="button">Share</button>
-          <button id="resetCalc" type="button">Reset</button>
-        </div>
-      </div>
-      <div class="metrics-row" dir="ltr">
-        <div class="metric">
-          <span>Target 1099 gross</span>
-          <strong id="targetGross">$141,780</strong>
-          <small id="grossDelta">+$21,780 over W-2</small>
-        </div>
-        <div class="metric">
-          <span>Rate multiplier</span>
-          <strong id="multiplier">1.54×</strong>
-          <small id="w2Hourly">vs $57.69/hr W-2</small>
-        </div>
-        <div class="metric">
-          <span>Billable hours</span>
-          <strong id="billableHours">1,598 hrs</strong>
-          <small id="billableWeekly">30.7 hrs/wk</small>
-        </div>
-      </div>
+    <div class="law-banner" role="note">
+      <span class="law-pill" data-text="lawBadge">US IRS 2026: $184,500 SS Cap · 92.35% SE Base · 50% SE Ded. · Sec. 199A 20% QBI ($201,750 / $403,500)</span>
+    </div>
+
+    <div id="alertHost" class="alert-host" aria-live="polite"></div>
+
+    <section class="mobile-summary-strip" aria-label="W-2 vs 1099 Summary">
+      <div class="ms-item"><span data-text="msSeTax">1099 SE Tax</span><strong id="msSeTaxVal">$14,129.55</strong></div>
+      <div class="ms-item"><span data-text="msQbiDed">20% QBI Ded.</span><strong id="msQbiDedVal">$18,587.04</strong></div>
+      <div class="ms-item"><span data-text="msRate">1099 Rate</span><strong id="msRateVal">$74.75/hr</strong></div>
     </section>
 
-    <section class="inputs-card" aria-label="W-2 compensation and billable hours">
-      <div class="field field-salary">
-        <div class="label-row">
-          <label for="salary">W-2 base salary ($ / yr)</label>
-          <div class="presets" role="group" aria-label="Sample salaries">
-            <button type="button" class="chip" data-preset="85000">$85k</button>
-            <button type="button" class="chip" data-preset="120000">$120k</button>
-            <button type="button" class="chip" data-preset="180000">$180k</button>
-          </div>
+    <div class="calc-grid">
+      <section class="panel inputs-panel" aria-labelledby="inputsHeading">
+        <div class="section-head">
+          <h1 id="inputsHeading" data-text="inputsHeading">Compensation, Filing &amp; Benefits (2026)</h1>
+          <button id="resetBtn" type="button" class="btn-sm" data-text="resetBtn">Reset</button>
         </div>
-        <input id="salary" type="number" inputmode="numeric" min="0" max="10000000" step="1000" value="120000">
-      </div>
 
-      <div class="inputs-grid">
-        <div class="field">
-          <label for="healthMonthly">Health insurance ($ / mo)</label>
-          <input id="healthMonthly" type="number" inputmode="numeric" min="0" max="20000" step="25" value="650">
+        <div class="preset-row" role="group" aria-label="Quick scenarios">
+          <button type="button" class="chip" data-preset="comp100k" data-text="preset100k">$100k Single</button>
+          <button type="button" class="chip" data-preset="comp200k" data-text="preset200k">$200k SS Cap</button>
+          <button type="button" class="chip" data-preset="comp250kMfj" data-text="preset250kMfj">$250k MFJ</button>
+          <button type="button" class="chip" data-preset="comp60k" data-text="preset60k">$60k Entry</button>
         </div>
-        <div class="field">
-          <label for="matchPct">401(k) match (%)</label>
-          <input id="matchPct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="4">
-        </div>
-        <div class="field">
-          <label for="ptoDays">PTO &amp; holidays (days / yr)</label>
-          <input id="ptoDays" type="number" inputmode="numeric" min="0" max="250" step="1" value="25">
-        </div>
-        <div class="field">
-          <label for="adminPct">Non-billable admin (%)</label>
-          <input id="adminPct" type="number" inputmode="decimal" min="0" max="90" step="1" value="15">
-        </div>
-      </div>
-    </section>
 
-    <div class="details-grid">
-      <section class="card" aria-label="Annual cost and hours bridge">
-        <div class="card-head">
-          <h2>Cost &amp; hours bridge</h2>
-          <span class="sub-note" id="bridgeYearTag">2026 IRS cap</span>
+        <div class="fields-grid">
+          <div class="field">
+            <label for="annualCompUsd" data-text="lblComp">Annual W-2 / 1099 Net (USD)</label>
+            <input id="annualCompUsd" name="annualCompUsd" type="text" inputmode="decimal" autocomplete="off" value="100000.00">
+            <small class="hint" data-text="hintComp">Gross W-2 salary or standalone 1099 Schedule C net profit (0–10,000,000 USD, ungrouped).</small>
+          </div>
+          <div class="field field-wide">
+            <label for="filingStatus" data-text="lblFiling">Filing Status (2026 IRS)</label>
+            <select id="filingStatus" name="filingStatus">
+              <option value="single" data-text="filingSingle" selected>Single ($201.75k QBI)</option>
+              <option value="mfj" data-text="filingMfj">Married Joint ($403.5k)</option>
+            </select>
+            <small class="hint" data-text="hintFiling">Sets 2026 Sec. 199A QBI cap ($201,750 / $403,500) and 0.9% Addl. Medicare ($200k / $250k).</small>
+          </div>
+          <div class="field">
+            <label for="healthMonthlyUsd" data-text="lblHealth">Health Insurance (USD / mo)</label>
+            <input id="healthMonthlyUsd" name="healthMonthlyUsd" type="text" inputmode="decimal" autocomplete="off" value="650.00">
+            <small class="hint" data-text="hintHealth">Monthly self-paid health plan replacement (0–20,000 USD) for break-even rate.</small>
+          </div>
+          <div class="field">
+            <label for="matchPct" data-text="lblMatch">401(k) Match (%)</label>
+            <input id="matchPct" name="matchPct" type="text" inputmode="decimal" autocomplete="off" value="4.00">
+            <small class="hint" data-text="hintMatch">W-2 employer 401(k) match percentage (0–100%) replaced in 1099 billing.</small>
+          </div>
+          <div class="field">
+            <label for="ptoDays" data-text="lblPto">PTO &amp; Holidays (days / yr)</label>
+            <input id="ptoDays" name="ptoDays" type="text" inputmode="numeric" autocomplete="off" value="25">
+            <small class="hint" data-text="hintPto">Annual unpaid days off (0–250, ×8 hrs subtracted from 2,080 nominal hrs).</small>
+          </div>
+          <div class="field">
+            <label for="adminPct" data-text="lblAdmin">Non-Billable Admin (%)</label>
+            <input id="adminPct" name="adminPct" type="text" inputmode="decimal" autocomplete="off" value="15.00">
+            <small class="hint" data-text="hintAdmin">Share of workable hours spent on sales, billing, and bench time (0–90%).</small>
+          </div>
         </div>
-        <div class="cost-bar" id="costBar" aria-hidden="true">
-          <span id="barSalary" class="seg-salary"></span>
-          <span id="barFica" class="seg-fica"></span>
-          <span id="barHealth" class="seg-health"></span>
-          <span id="barMatch" class="seg-match"></span>
-          <span id="barOverhead" class="seg-overhead"></span>
+
+        <div class="storage-bar">
+          <label class="toggle-label">
+            <input id="saveToggle" type="checkbox">
+            <span data-text="saveToggle">Save in this browser</span>
+          </label>
+          <div class="clear-controls">
+            <button id="clearSavedBtn" type="button" class="btn-sm" hidden data-text="clearSaved">Clear saved data</button>
+            <button id="confirmClearBtn" type="button" class="btn-sm btn-danger" hidden data-text="confirmClear">Confirm clear?</button>
+            <button id="cancelClearBtn" type="button" class="btn-sm" hidden data-text="cancelBtn">Cancel</button>
+          </div>
         </div>
-        <div class="bar-legend" aria-hidden="true">
-          <span><i class="dot seg-salary"></i>Base</span>
-          <span><i class="dot seg-fica"></i>FICA</span>
-          <span><i class="dot seg-health"></i>Health</span>
-          <span><i class="dot seg-match"></i>401(k)</span>
-          <span id="legendOverhead" hidden><i class="dot seg-overhead"></i>Overhead</span>
-        </div>
-        <dl class="ledger" dir="ltr">
-          <div>
-            <dt>W-2 base salary</dt>
-            <dd id="bdSalary">$120,000</dd>
-          </div>
-          <div>
-            <dt>Employer 7.65% FICA <small id="bdFicaNote"></small></dt>
-            <dd id="bdFica">+$9,180</dd>
-          </div>
-          <div>
-            <dt>Self-paid health insurance</dt>
-            <dd id="bdHealth">+$7,800</dd>
-          </div>
-          <div>
-            <dt>401(k) match replacement</dt>
-            <dd id="bdMatch">+$4,800</dd>
-          </div>
-          <div id="bdOverheadRow" hidden>
-            <dt>Annual business overhead</dt>
-            <dd id="bdOverhead">+$0</dd>
-          </div>
-          <div class="ledger-total">
-            <dt>Required 1099 gross</dt>
-            <dd id="bdTotal">$141,780</dd>
-          </div>
-          <div class="ledger-hours">
-            <dt>Billable denominator <small id="bdHoursNote"></small></dt>
-            <dd id="bdBillable">1,598 hrs</dd>
-          </div>
-        </dl>
       </section>
 
-      <section class="card scorp-card" aria-label="S-Corp election threshold hint">
-        <div class="card-head">
-          <h2>S-Corp threshold hint</h2>
-          <span id="scorpBadge" class="status-pill">S-Corp candidate</span>
+      <section class="panel results-panel" aria-labelledby="resultsHeading">
+        <div class="section-head">
+          <h2 id="resultsHeading" data-text="resultsHeading">2026 W-2 FICA vs 1099 SE &amp; QBI</h2>
+          <div class="action-row">
+            <button id="copyBtn" type="button" class="btn-sm" data-text="copyBtn">Copy</button>
+            <button id="csvBtn" type="button" class="btn-sm" data-text="csvBtn">Export CSV</button>
+            <button id="shareBtn" type="button" class="btn-sm" data-text="shareBtn">Share</button>
+            <button id="printBtn" type="button" class="btn-sm" data-text="printBtn">Print A4</button>
+          </div>
         </div>
-        <p id="scorpHeadline" class="scorp-headline"></p>
-        <dl class="ledger compact" dir="ltr">
-          <div>
-            <dt>Est. 1099 net profit</dt>
-            <dd id="scorpNetProfit">$141,780</dd>
+
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi kpi-primary">
+            <span class="kpi-label" data-text="kpiSeTax">1099 Schedule SE Tax</span>
+            <strong id="kpiSeTaxVal" class="kpi-value">$14,129.55</strong>
           </div>
-          <div>
-            <dt>Schedule C SE tax (15.3% on 92.35%)</dt>
-            <dd id="scorpSeTax">$20,033</dd>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiQbiDed">2026 Sec. 199A QBI (20%)</span>
+            <strong id="kpiQbiDedVal" class="kpi-value">$18,587.04</strong>
           </div>
-          <div>
-            <dt>Est. S-Corp FICA <small id="scorpSalaryNote"></small></dt>
-            <dd id="scorpFicaTax">$13,020</dd>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiW2Fica">W-2 Employee FICA</span>
+            <strong id="kpiW2FicaVal" class="kpi-value">$7,650.00</strong>
           </div>
-          <div class="ledger-total">
-            <dt>Est. net savings <small id="scorpAdminNote"></small></dt>
-            <dd id="scorpSavings">+$4,013 / yr</dd>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiRate">Break-Even 1099 Rate</span>
+            <strong id="kpiRateVal" class="kpi-value">$74.75 / hr</strong>
           </div>
-        </dl>
+        </div>
+
+        <div class="breakdown-block">
+          <h3 data-text="breakdownHeading">2026 Statutory Tax &amp; Rate Breakdown</h3>
+          <dl class="kv-list">
+            <div><dt data-text="rowW2Ss">W-2 Social Security (6.2%, cap $184.5k)</dt><dd id="rowW2SsVal">—</dd></div>
+            <div><dt data-text="rowW2Med">W-2 Medicare (1.45% + 0.9% Addl.)</dt><dd id="rowW2MedVal">—</dd></div>
+            <div><dt data-text="rowW2Total">W-2 Total FICA (QBI = $0.00)</dt><dd id="rowW2TotalVal">—</dd></div>
+            <div><dt data-text="rowSeBase">1099 SE Tax Base (92.35% of Net)</dt><dd id="rowSeBaseVal">—</dd></div>
+            <div><dt data-text="row1099Ss">1099 SE Social Security (12.4%, cap $184.5k)</dt><dd id="row1099SsVal">—</dd></div>
+            <div><dt data-text="row1099Med">1099 SE Medicare (2.9% + 0.9% Addl.)</dt><dd id="row1099MedVal">—</dd></div>
+            <div><dt data-text="row1099Total">1099 Total SE + Addl. Medicare Tax</dt><dd id="row1099TotalVal">—</dd></div>
+            <div><dt data-text="rowHalfSe">50% SE Tax Above-the-Line Deduction</dt><dd id="rowHalfSeVal">—</dd></div>
+            <div><dt data-text="rowQbiDed">Sec. 199A 20% QBI Deduction</dt><dd id="rowQbiDedVal">—</dd></div>
+            <div><dt data-text="rowTotalDed">Total 1099 Federal Tax Deductions</dt><dd id="rowTotalDedVal">—</dd></div>
+            <div><dt data-text="rowTargetGross">Break-Even 1099 Gross &amp; Billable Hours</dt><dd id="rowTargetGrossVal">—</dd></div>
+          </dl>
+        </div>
+
+        <p id="toastStatus" class="toast-status" role="status" aria-live="polite"></p>
+        <div id="manualCopyBox" class="manual-copy-box" hidden>
+          <div class="section-head">
+            <label for="manualCopyArea" data-text="manualCopyLabel">Clipboard blocked — select and copy the text below:</label>
+            <button id="closeManualCopyBtn" type="button" class="btn-sm" data-text="close">Close</button>
+          </div>
+          <textarea id="manualCopyArea" readonly rows="4"></textarea>
+        </div>
       </section>
     </div>
 
-    <p class="disclaimer" id="mainDisclaimer">US tax &amp; benefits estimate only — 100% local calculation, zero data uploaded. Not formal legal, tax, or CPA advice. Uses <span id="disclaimerCap">2026 IRS/SSA Social Security wage base ($184,500)</span>.</p>
+    <section class="panel sources-panel" aria-labelledby="sourcesHeading">
+      <h2 id="sourcesHeading" data-text="sourcesHeading">Legal Basis (2026) &amp; Scope Limits</h2>
+      <p class="caveat" data-text="caveatText"></p>
+      <ul class="source-list">
+        <li><a href="https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes" target="_blank" rel="noopener noreferrer">IRS &amp; SSA — 2026 Self-Employment Tax &amp; FICA ($184,500 OASDI Wage Base, 92.35% Base, 50% Deduction)</a></li>
+        <li><a href="https://www.irs.gov/newsroom/qualified-business-income-deduction" target="_blank" rel="noopener noreferrer">IRS — Qualified Business Income Deduction (IRC Sec. 199A, 20% Deduction, 2026 Thresholds $201,750 / $403,500)</a></li>
+        <li><a href="https://www.irs.gov/businesses/small-businesses-self-employed/questions-and-answers-for-the-additional-medicare-tax" target="_blank" rel="noopener noreferrer">IRS — Additional Medicare Tax (0.9% Above $200,000 Single / $250,000 MFJ)</a></li>
+      </ul>
+    </section>
   </main>
 
-  <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help &amp; Assumptions</h2>
-      <button id="close" aria-label="Close">×</button>
-    </form>
-
-    <section class="dialog-section">
-      <h3>Assumptions &amp; Preferences</h3>
-      <div class="dialog-fields">
-        <div class="field">
-          <label for="taxYear">IRS / SSA tax year cap</label>
-          <select id="taxYear">
-            <option value="2026">2026 ($184,500 SS wage base)</option>
-            <option value="2025">2025 ($176,100 SS wage base)</option>
-          </select>
-        </div>
-        <div class="inputs-grid">
-          <div class="field">
-            <label for="overhead">Business overhead ($ / yr)</label>
-            <input id="overhead" type="number" inputmode="numeric" min="0" max="500000" step="100" value="0">
-          </div>
-          <div class="field">
-            <label for="scorpCost">S-Corp admin cost ($ / yr)</label>
-            <input id="scorpCost" type="number" inputmode="numeric" min="0" max="50000" step="250" value="3000">
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="dialog-section">
-      <h3>How the Rate Works</h3>
-      <p><strong>Employer 7.65% FICA:</strong> W-2 employers pay 6.2% Social Security up to the annual IRS/SSA cap ($184,500 in 2026; $176,100 in 2025) plus 1.45% Medicare on all wages. As a 1099 contractor, you pay both halves via self-employment tax on 92.35% of net profit.</p>
-      <p><strong>PTO &amp; Non-Billable Admin:</strong> Starts from <strong>2,080 annual hours</strong> (52 × 40), subtracts paid time off and holidays (days × 8 hrs), then removes non-billable time spent on sales, invoicing, bookkeeping, and bench gaps.</p>
-      <p><strong>S-Corp Threshold (Form 2553):</strong> Compares Sole Proprietor Schedule C self-employment tax against an illustrative S-Corp split using a <strong>60% reasonable W-2 salary</strong> ($45,000 floor when net profit allows), minus estimated annual payroll and 1120-S filing overhead ($3,000 default).</p>
-      <p><strong>Region &amp; Disclaimer:</strong> Designed for <strong>United States (US)</strong> federal W-2 vs 1099 parity (en-US Beta). <strong>For local estimation only — not formal legal, tax, or CPA advice.</strong> State franchise fees (e.g., CA $800 minimum, NYC UBT), QBI 20% deduction limits, and Solo 401(k) ceilings ($72,000 for 2026) require CPA review.</p>
-    </section>
-
+  <dialog id="aboutDialog" aria-labelledby="aboutTitle">
+    <div class="dialog-head">
+      <h2 id="aboutTitle" data-text="about">About</h2>
+      <button id="closeAboutBtn" type="button" class="btn-sm" data-text="close">Close</button>
+    </div>
+    <p data-text="aboutBody"></p>
+    <p class="meta-line">Rule Set: <code>us-irs-w2-1099-2026</code> · <span id="activeVersion">v004</span> · <a href="./LICENSE" dir="ltr">MIT License</a> · <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">webApps</a></p>
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
-    <p data-text="browserUpdates"></p>
-    <span id="updateStatus" role="status"></span>
-    <a id="offline" href="./offline.html" download="us-w2-vs-1099.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
-    </a>
-    <p data-text="downloadHelp"></p>
-    <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
-      <p data-text="pastHint"></p>
-      <p id="versionNotice" role="status" hidden></p>
-      <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
-    </details>
-    <h3>iPhone / iPad</h3>
-    <p data-text="installApple"></p>
-    <h3>Android</h3>
-    <p data-text="installAndroid"></p>
+    <div class="update-row">
+      <span data-text="browserUpdates">Automatic online updates</span>
+      <button id="update" type="button" class="btn-sm" hidden data-text="checkUpdate">Check for updates</button>
+      <span id="updateStatus" role="status" aria-live="polite"></span>
+    </div>
+    <div id="versions" hidden>
+      <p id="versionNotice"></p>
+      <div id="pastVersions"></div>
+      <button id="allVersions" type="button" class="btn-sm" hidden></button>
+    </div>
     <!-- /web:install -->
-
-    <footer>
-      <p class="help-share-row"><button type="button" id="helpShareApp" class="help-share-app" data-text="shareApp">Share this app</button></p>
-      <p data-text="author"></p>
-      <div class="footer-links">
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=us-w2-vs-1099&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
-        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
-      </div>
-    </footer>
   </dialog>
-
-  <div id="toast" popover="manual" role="status" aria-live="polite">
-    <span id="toastText"></span>
-    <button id="undoReset" type="button" hidden>Undo</button>
-  </div>
 </body>
 </html>

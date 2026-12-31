@@ -1,0 +1,14 @@
+{
+  "shellVersion": "1.1.0-shell",
+  "slug": "us-w2-vs-1099",
+  "defaultLang": "en",
+  "accent": "#1d4ed8",
+  "accentSoft": "#eff6ff",
+  "hashes": {
+    "calc-shell.js": "b0179bcbbbf1a5904df55312889423a5b1330aedc36fe9255d317654d29b877f",
+    "sw.js": "b9a969129988802354a202e17392e42019f2a50fca8b6d8f47487591edb8b4ce",
+    "site.js": "6b66cc8f478c62ea2ffbf873546342c496a2b439745726a659a1a9705624ab5a",
+    "download.js": "0a8fd70b2cb107fc7fa093654c885a036bdfbb03318f4329d9b3e270584d13c7",
+    "style.css": "d37973aa5e5b84ffa92de4881ec22bcc2ba74427771ecc8b281f615beeef9d3f"
+  }
+}

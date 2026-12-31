@@ -21,7 +21,7 @@ jobs:
           if [ -f tools/state-test.mjs ]; then
             node tools/state-test.mjs
           fi
-      - name: Headless browser smoke test (desktop + mobile)
+      - name: Headless browser smoke test (task profile and baseline checks)
         run: |
           npm install --no-save playwright
           npx playwright install chromium
